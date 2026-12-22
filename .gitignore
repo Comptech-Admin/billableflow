@@ -1,0 +1,12 @@
+target/
+dist/
+node_modules/
+app/gen/schemas/linux-schema.json
+app/gen/schemas/windows-schema.json
+
+# Real records never belong here
+*.csv
+*.db
+*.db-*
+!core/tests/original-export.csv
+!core/tests/records-v1.db

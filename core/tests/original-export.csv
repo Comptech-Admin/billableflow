@@ -1,0 +1,14 @@
+Date,Project,Client,Task Description,Hours,Status,Hourly Rate ($),Billable Amount ($)
+2026-12-22,"E-Commerce Redesign","Northstar Retail","Checkout flow UX wireframes & responsive prototype",3.50,Billable,145.00,507.50
+2026-12-22,"E-Commerce Redesign","Northstar Retail","Internal sprint planning & ticket triage",1.00,Non-Billable,145.00,0.00
+2026-12-21,"Cloud Analytics Portal","Meridian Data","REST API data pipeline integration & caching",4.50,Billable,165.00,742.50
+2026-12-21,"Cloud Analytics Portal","Meridian Data","Client status sync & documentation notes",0.75,Non-Billable,165.00,0.00
+2026-12-20,"Lot 14 ""A"", slab","Harlan, Inc.","Draft 12"" slab, rev 2",1.58,Billable,85.50,135.38
+2026-12-20,"Lot 14 ""A"", slab","Harlan, Inc.","Phone call",0.12,Non-Billable,85.50,0.00
+2026-12-20,"Brand Identity & Guidelines","Solstice Coffee","Logo typography refinements & color palette",3.00,Billable,120.00,360.00
+2026-12-20,"Brand Identity & Guidelines","Solstice Coffee","Email correspondence & scope review",0.75,Non-Billable,120.00,0.00
+2026-12-19,"Señor pier plan","Bayview","Pier plan",3.02,Billable,95.00,286.58
+2026-12-19,"Señor pier plan","Bayview","Pier plan",3.02,Billable,95.00,286.58
+2026-12-19,"E-Commerce Redesign","Northstar Retail","Product detail page frontend implementation",4.00,Billable,145.00,580.00
+2026-12-18,"Cloud Analytics Portal","Meridian Data","SQL query optimization for dashboard widgets",3.25,Billable,165.00,536.25
+2026-12-01,"Deleted Project","","Old job",0.83,Billable,0.00,0.00

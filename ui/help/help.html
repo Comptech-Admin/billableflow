@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>BillableFlow help</title><link rel="stylesheet" href="help.css"></head><body><main>
+<h1>BillableFlow help</h1>
+<p>BillableFlow records the time you spend on each project, what it is worth, and whether it has been billed.</p>
+<nav><a href="#start">Getting started</a><a href="#timer">Timing your work</a><a href="#reminder">The timer reminder</a><a href="#types">Work types</a><a href="#revisions">Revisions</a><a href="#add">Adding time by hand</a><a href="#change">Fixing or deleting an entry</a><a href="#rates">Projects and rates</a><a href="#reports">Reports and billing</a><a href="#backups">Backups</a><a href="#restore">Restoring a backup</a><a href="#updates">Installing an update</a><a href="#problems">If something goes wrong</a></nav>
+<figure><img src="log.png" alt="The Time log, with entries on the left and the timer on the right"><figcaption>The Time log. The timer is always on the right. The names and amounts are examples.</figcaption></figure>
+
+<h2 id="start">Getting started</h2>
+<h3>If you used the HTML version</h3>
+<ol><li>In the HTML version, save any running timer. Set the history filters to <b>All</b> and clear the search box, because the file includes only the entries you can see.</li><li>Click <b>Export CSV</b>. A file is saved, usually in Downloads. If your copy has a <b>Back Up</b> button, you can use that instead.</li><li>In BillableFlow, choose <b>Import from the HTML version</b> and pick that file.</li><li>Compare the number of entries and the total hours with the HTML version, then choose <b>Import</b>.</li></ol>
+<p>The import button is also on the <b>Backups</b> tab. Importing the same file twice does not add anything twice. After importing, stop using the HTML version so your time is all in one place.</p>
+<h3>If you are starting fresh</h3>
+<p>Open <b>Projects</b>, choose <b>Add a project</b>, and enter the client, the project and your usual hourly rate.</p>
+
+<h2 id="timer">Timing your work</h2>
+<ol><li>On the right, choose the project.</li><li>Type what you are working on.</li><li>Check the rate. It fills in from the project or work type, and you can change it for this job only.</li><li>Choose <b>Start</b>. When you finish, choose <b>Stop and save</b>.</li></ol>
+<p>You can minimize BillableFlow or work in another program. The timer uses the computer's clock, so it does not slow down. <b>Pause</b> stops the time until you choose <b>Resume</b>.</p>
+<h3>"Were you working during this time?"</h3>
+<p>This appears if the timer was on while the computer slept or BillableFlow was closed for more than 5 minutes. Choose <b>Yes, count it</b> if you were working, or <b>No, leave it out</b> if you were not.</p>
+<p>Time is saved to the nearest minute, with a minimum of one minute. To throw away the time on the timer, choose <b>Discard</b> above the clock.</p>
+
+<h2 id="reminder">The timer reminder</h2>
+<figure><img src="reminder.png" alt="The reminder window, with a project list and buttons to start the timer" style="max-width:380px"><figcaption>The reminder opens in the corner of the screen.</figcaption></figure>
+<p>If you draw for about two minutes with no timer on, a small window asks whether to start it. Check the project, then choose:</p>
+<ul><li><b>Start, counting from</b> the time shown, to include the drawing you already did.</li><li><b>Start from now</b>, to leave that time out.</li><li><b>Not now</b>, to be asked again in half an hour if you are still drawing.</li><li><b>Do not ask again today</b>.</li></ul>
+<p>It also appears when the timer is paused. It only counts time when CAD is the program in front and you are using the mouse or keyboard.</p>
+<p>The reminder works while BillableFlow is open or minimized. In <b>Settings</b>, you can have BillableFlow open by itself when you sign in to Windows, turn the reminder off, or add your CAD program if it is not recognized.</p>
+
+<h2 id="types">Work types</h2>
+<p>A work type says what kind of work it was, such as drafting, redlines or rush. Choose it on the right before you start, or when you add or edit an entry.</p>
+<p>In <b>Settings</b>, under <b>Work types</b>, you can add, rename and remove types and give each one its own rate. Choose <b>Save work types</b> when you are done.</p>
+<ul><li>A type with its own rate fills in that rate on every project.</li><li>A type with no rate uses the project's rate.</li><li>You can still change the rate for one job.</li></ul>
+<p>Changing a type never changes past entries.</p>
+
+<h2 id="revisions">Revisions</h2>
+<p>Use <b>Revision</b> to mark time as <b>Original</b>, <b>Rev 1</b>, <b>Rev 2</b> and so on. The next number is always in the list. For a revision, you can also enter who asked for it.</p>
+<p>When you pick a project, the work type, revision and name carry over from its latest entry, so check them when a new round of changes starts.</p>
+<p>To show a client what each round cost, open <b>Reports</b>, choose the client and project, and look under <b>By revision</b>.</p>
+
+<h2 id="add">Adding time by hand</h2>
+<p>Choose <b>Add time</b> at the top. You can type an hour and a half as <b>1:30</b>, <b>1.5</b> or <b>90m</b>. A plain number means hours. The amount appears before you save.</p>
+
+<h2 id="change">Fixing or deleting an entry</h2>
+<p>Click any entry to open it. Change what you need and choose <b>Save</b>, or choose <b>Delete</b>. After deleting, you have a few seconds to choose <b>Undo</b>.</p>
+<p><b>Show changes</b> lists what was changed on that entry and when. To find an entry, use <b>Search the log</b>.</p>
+
+<h2 id="rates">Projects and rates</h2>
+<p>Click a project to change it. Each entry keeps the rate it was saved with, so a new rate applies only to new time. To correct the rate on past work, open that entry.</p>
+<p>When a project is finished, open it and choose <b>Archive</b>. It leaves the project lists, but its time and amounts stay. A budget is optional. The project is marked when its time goes over.</p>
+
+<h2 id="reports">Reports and billing</h2>
+<figure><img src="report.png" alt="A report for one project, with totals by revision and by work type"><figcaption>A report for one project, with the cost of each revision.</figcaption></figure>
+<ol><li>Open <b>Reports</b>, then choose the dates, the client and, if you like, one project.</li><li>Set the status to <b>Unbilled</b> to see only what has not been billed.</li><li>Choose <b>Print or save as PDF</b>, or <b>Save for Excel</b>. For a PDF, pick <b>Save as PDF</b> or <b>Microsoft Print to PDF</b> as the printer.</li><li>Once you have billed the client, choose <b>Mark entries billed</b>.</li></ol>
+<p>Billed entries are locked so they cannot change by accident. To correct one, open it and choose <b>Mark unbilled</b>.</p>
+<p>Each entry's amount is rounded to the nearest cent, and totals add up those amounts. To put your name at the top of printed reports, open <b>Settings</b>.</p>
+
+<h2 id="backups">Backups</h2>
+<p>BillableFlow backs up by itself after changes while it is open, and again when you close it. Each backup is checked before it is kept. The bottom right corner shows when the last one was made.</p>
+<p>One copy stays on this PC. A second copy goes to another folder, such as Google Drive, so your records survive if the PC fails. You can change both folders in <b>Settings</b>.</p>
+<p>To make one right away, open <b>Backups</b> and choose <b>Back up now</b>. Automatic backups older than 60 days are thinned to one a month. Backups you make yourself are never removed.</p>
+<div class="note"><p><b>A red bar at the top means a backup needs attention.</b> If it mentions the second folder, check that Google Drive is running, then choose <b>Back up now</b>.</p></div>
+
+<h2 id="restore">Restoring a backup</h2>
+<ol><li>Save or discard any time on the timer.</li><li>Open <b>Backups</b> and choose <b>Restore</b> beside the one you want. For a backup kept somewhere else, choose <b>Restore from a file</b>.</li><li>Check the date, the number of entries and the hours, then choose <b>Restore</b>.</li></ol>
+<p>Restoring replaces everything in BillableFlow. Your current records are backed up first and listed as <b>Before a restore</b>, so you can go back.</p>
+<h3>Moving to a new computer</h3>
+<p>Install BillableFlow on the new computer, then use <b>Restore from a file</b> with the newest backup from Google Drive.</p>
+
+<h2 id="updates">Installing an update</h2>
+<figure><img src="settings.png" alt="The Settings tab, with updates at the top and work types below"><figcaption>Settings. Updates are at the top.</figcaption></figure>
+<p>An update is a file named like <b>BillableFlow-Setup-1.2.0.exe</b>. Only install one from the person who set up BillableFlow for you.</p>
+<ol><li>Open <b>Settings</b> and choose <b>Install an update file</b>, then pick the file.</li><li>Choose <b>Install</b>. BillableFlow backs up your records and closes.</li><li>Follow the setup window, then choose <b>Finish</b> to open the new version.</li></ol>
+<p>If you save updates in the <b>update folder</b> shown in Settings, BillableFlow notices them and puts a red dot on the Settings tab.</p>
+
+<h2 id="problems">If something goes wrong</h2>
+<h3>Windows says it protected your PC</h3>
+<p>Windows shows this for programs it does not recognize. If the file came from the person who set up BillableFlow for you, choose <b>More info</b>, then <b>Run anyway</b>.</p>
+<h3>The reminder does not appear</h3>
+<p>Check that BillableFlow is open or minimized and that the reminder is on in <b>Settings</b>. If your CAD program is not recognized, open it, then use <b>Add a program that is open now</b>.</p>
+<h3>"The records could not be opened"</h3>
+<p>Nothing has been erased. Choose the newest backup in the list. The file that would not open is kept, in case it is needed.</p>
+<h3>"That did not work"</h3>
+<p>Read the message, which says what to fix. If a file will not save, it may be open in Excel. Close it there and try again.</p>
+<h3>Removing BillableFlow</h3>
+<p>Use <b>Settings &gt; Apps &gt; Installed apps</b> in Windows. This removes the program only. Your records and backups stay on the PC.</p>
+</main></body></html>

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BillableFlow</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="alert" class="alert" role="alert" hidden></div>
+<div class="sheet" id="app" hidden>
+  <div class="left">
+    <div class="tabs" role="tablist">
+      <button role="tab" data-tab="log">Time log</button>
+      <button role="tab" data-tab="projects">Projects</button>
+      <button role="tab" data-tab="reports">Reports</button>
+      <button role="tab" data-tab="backups">Backups</button>
+      <button role="tab" data-tab="settings">Settings<span id="dot" class="dot" hidden></span></button>
+      <button role="tab" data-tab="help">Help</button>
+      <input id="search" type="search" placeholder="Search the log" aria-label="Search the log">
+      <button id="add">Add time</button>
+    </div>
+    <div class="page" id="page"></div>
+    <div class="foot" id="foot"></div>
+  </div>
+  <form class="right" id="timer" autocomplete="off">
+    <div class="cell">
+      <label id="t-state">Timer</label>
+      <div id="t-clock" class="clock">0:00:00</div>
+      <div class="pair" id="t-buttons"></div>
+    </div>
+    <div class="cell"><label for="t-project">Project</label><select id="t-project"></select><div id="t-client" class="sub"></div></div>
+    <div class="cell"><label for="t-work">Work</label><input id="t-work" list="works" placeholder="What are you working on?"><datalist id="works"></datalist></div>
+    <div class="cell two">
+      <div><label for="t-type">Work type</label><select id="t-type"></select></div>
+      <div><label for="t-rev">Revision</label><select id="t-rev"></select></div>
+    </div>
+    <div class="cell" id="t-by-box" hidden><label for="t-by">Revision asked for by</label><input id="t-by" list="askers" placeholder="Name"></div><datalist id="askers"></datalist>
+    <div class="cell two">
+      <div><label for="t-rate">Rate per hour</label><input id="t-rate" inputmode="decimal"></div>
+      <div><label for="t-billable">Billing</label><select id="t-billable"><option value="1">Billable</option><option value="">Non-billable</option></select></div>
+    </div>
+    <div class="cell" id="unbilled"></div>
+    <div class="cell last" id="t-backup"></div>
+  </form>
+</div>
+<div id="recover" class="recover" hidden></div>
+<dialog id="dialog"></dialog>
+<div id="toast" class="toast" role="status" hidden></div>
+<script src="common.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

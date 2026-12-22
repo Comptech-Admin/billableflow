@@ -1,0 +1,90 @@
+@font-face{font-family:Plex;font-weight:400;src:url(fonts/ibm-plex-sans-latin-400-normal.woff2)}
+@font-face{font-family:Plex;font-weight:500;src:url(fonts/ibm-plex-sans-latin-500-normal.woff2)}
+@font-face{font-family:Plex;font-weight:600;src:url(fonts/ibm-plex-sans-latin-600-normal.woff2)}
+@font-face{font-family:PlexC;font-weight:400;src:url(fonts/ibm-plex-sans-condensed-latin-400-normal.woff2)}
+@font-face{font-family:PlexC;font-weight:500;src:url(fonts/ibm-plex-sans-condensed-latin-500-normal.woff2)}
+@font-face{font-family:PlexC;font-weight:600;src:url(fonts/ibm-plex-sans-condensed-latin-600-normal.woff2)}
+:root{--ink:#16243a;--soft:#52617a;--line:#d5dbe4;--red:#b3261e;--tint:#f1f4f8;color-scheme:light}
+*{box-sizing:border-box;margin:0;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{display:flex;flex-direction:column;background:#fff;color:var(--ink);font:14px/20px Plex,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+select{appearance:none;border-radius:0;background:#fff url("chevron.svg") no-repeat right 8px center!important;padding-right:26px!important;text-overflow:ellipsis}
+:focus-visible{outline:2px solid #2f6fb5;outline-offset:-2px}
+.alert{background:var(--red);color:#fff;padding:9px 16px;font-weight:500}
+.sheet{flex:1;margin:14px;border:2px solid var(--ink);display:grid;grid-template-columns:minmax(0,1fr) 296px;min-height:0}
+.left{display:flex;flex-direction:column;min-height:0}
+.tabs{display:flex;border-bottom:1px solid var(--ink);flex:none}
+.tabs button{font:500 15px/20px PlexC,sans-serif;padding:11px 18px;border:0;border-right:1px solid #b9c2cf;background:#fff;cursor:pointer;white-space:nowrap}
+.tabs button:hover{background:var(--tint)}
+.tabs [aria-selected=true]{background:var(--ink);color:#fff}
+.tabs #search{margin-left:auto;width:210px;border:0;border-left:1px solid #b9c2cf;padding:0 14px;background:#fff}
+.tabs #add{border-right:0;border-left:1px solid #b9c2cf}
+.page{flex:1;overflow:auto;min-height:0}
+.foot{border-top:1px solid var(--ink);padding:9px 12px;color:var(--soft);font-size:13px;flex:none}
+table{border-collapse:separate;border-spacing:0;width:100%}
+th{position:sticky;top:0;background:#fff;text-align:left;font:500 13px/18px PlexC,sans-serif;color:var(--soft);padding:9px 12px;border-bottom:1px solid var(--ink);white-space:nowrap}
+td{padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
+td+td,th+th{border-left:1px solid var(--line)}
+.n{text-align:right;white-space:nowrap;overflow-wrap:normal}.nw{white-space:nowrap}
+.day{font:500 14px/20px PlexC,sans-serif;white-space:nowrap}
+tbody tr[data-id]{cursor:pointer}tbody tr[data-id]:hover td{background:var(--tint)}
+.dim td{color:#5d6a80}
+tfoot td{font-weight:600;border-top:1px solid var(--ink);border-bottom:1px solid var(--ink)}
+.right{border-left:2px solid var(--ink);display:flex;flex-direction:column;overflow:auto}
+.cell{border-bottom:1px solid var(--ink);padding:10px 16px}
+label,.sub{display:block;font:400 13px/17px PlexC,sans-serif;color:var(--soft)}
+.clock{font:500 60px/64px PlexC,sans-serif;margin:4px 0 12px;white-space:nowrap}
+.clock.long{font-size:50px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px}.pair .wide{grid-column:1/-1}
+.btn{border:1px solid var(--ink);background:#fff;padding:8px 16px;font:500 15px/20px PlexC,sans-serif;cursor:pointer;white-space:nowrap}
+.btn:hover{background:var(--tint)}.btn.go{background:var(--ink);color:#fff}.btn.go:hover{background:#263a5a}
+.btn.stop{background:var(--red);border-color:var(--red);color:#fff}.btn.stop:hover{background:#971f18}
+.btn:disabled{opacity:.45;cursor:default}
+.link{border:0;background:none;padding:0;text-decoration:underline;cursor:pointer;color:var(--soft);font:400 13px/17px PlexC,sans-serif}
+.right input,.right select{width:calc(100% + 8px);margin-left:-4px;border:0;border-bottom:1px solid transparent;background:#fff;font-weight:500;font-size:16px;line-height:23px;padding:2px 4px}
+.right input:hover,.right select:hover{background:var(--tint)}
+.right input::placeholder{font-weight:400;color:#66738a}
+.two{display:grid;grid-template-columns:1fr 1fr;padding:0}.two>div{padding:10px 16px}.two>div+div{border-left:1px solid var(--ink)}
+.total{font:600 34px/40px PlexC,sans-serif}
+.row{display:flex;justify-content:space-between;gap:12px;line-height:25px}.row span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.last{margin-top:auto;border-top:1px solid var(--ink);border-bottom:0}.last b{display:block;font-weight:500;font-size:16px;line-height:23px}.bad{color:var(--red)}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:end;padding:14px 12px;border-bottom:1px solid var(--ink)}
+.bar .grow{margin-left:auto}
+.field input,.field select{border:1px solid #8a97ab;padding:0 9px;background:#fff;width:100%;margin-top:3px;height:36px}
+.block{padding:16px 12px;border-bottom:1px solid var(--line);max-width:860px}.block h2,.recover h1{font:600 20px/26px PlexC,sans-serif;margin-bottom:4px}
+.block p{margin-bottom:10px;max-width:70ch}.block .btn+.btn{margin-left:8px}
+.empty{padding:56px 24px;max-width:560px}.empty h2{font:600 26px/32px PlexC,sans-serif;margin-bottom:8px}.empty p{margin-bottom:16px}.empty .btn+.btn{margin-left:8px}
+dialog{margin:auto;border:2px solid var(--ink);padding:0;width:480px;max-width:92vw;max-height:92vh;color:var(--ink)}
+dialog::backdrop{background:rgba(22,36,58,.45)}
+dialog h2{font:600 20px/26px PlexC,sans-serif;padding:14px 18px;border-bottom:1px solid var(--ink)}
+.body{padding:16px 18px;display:grid;grid-template-columns:1fr 1fr;gap:14px}.body>.w{grid-column:1/-1}
+.acts{display:flex;gap:8px;justify-content:flex-end;padding:12px 18px;border-top:1px solid var(--ink)}.acts .l{margin-right:auto}
+.err{color:var(--red);font-weight:500}
+.log{font-size:13px;line-height:19px;color:var(--soft)}
+.toast{position:fixed;left:50%;bottom:34px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:11px 18px;display:flex;gap:18px;box-shadow:0 4px 18px rgba(22,36,58,.35)}
+.toast button{border:0;background:none;color:#fff;font-weight:600;text-decoration:underline;cursor:pointer}
+.recover{padding:40px;max-width:900px;overflow:auto}.recover p{margin:8px 0 18px}
+.print-head{display:none}
+@media print{
+  @page{margin:14mm}
+  html,body{height:auto}body{display:block;overflow:visible;font-size:11px;line-height:15px}
+  .right,.tabs,.foot,.bar,.toast,.alert,dialog{display:none!important}
+  .sheet{display:block;border:0;margin:0}.left,.page{display:block;overflow:visible}
+  .print-head{display:block;margin-bottom:12px}.print-head h1{font:600 20px/26px PlexC,sans-serif}
+  th{position:static}td,th{padding:5px 7px}tr{break-inside:avoid}h3{margin-top:14px!important}
+}
+.sec{font:600 15px/20px PlexC,sans-serif;padding:18px 12px 6px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:4px;background:var(--red);margin-left:7px;vertical-align:1px}
+.page iframe{display:block;border:0;width:100%;height:100%}
+.block .field{max-width:420px;margin-bottom:10px}.path{overflow-wrap:anywhere}
+@media(max-width:1180px){.tabs button{padding:11px 11px}.tabs #search{width:130px;flex:0 1 130px}}
+.foot:empty{display:none}
+.check{display:flex;gap:9px;align-items:center;font:400 14px/20px Plex,"Segoe UI",sans-serif;color:var(--ink);margin-bottom:9px}.check input{width:17px;height:17px;accent-color:var(--ink)}
+.block .type{display:grid;grid-template-columns:1fr 130px auto;gap:10px;align-items:center;max-width:480px;margin-bottom:6px}.type input{margin:0}
+.added{max-width:480px}.block .added+.btn{margin-top:10px}
+.cell+datalist{display:none}
+.reminder{border:2px solid var(--ink);height:100%;display:flex;flex-direction:column;padding:14px 16px}
+.reminder h1{font:600 20px/25px PlexC,sans-serif;margin-bottom:10px}.reminder .field{margin-bottom:4px}.reminder .sub{min-height:17px;margin-bottom:10px}
+.reminder .btn{width:100%}.reminder .pair{margin:8px 0}.reminder .link{align-self:center;margin-top:auto}
