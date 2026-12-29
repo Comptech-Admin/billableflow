@@ -40,7 +40,7 @@ const entryTable = (list, foot = '') => `<table><thead><tr><th>Date<th>Client<th
 
 function drawLog() {
   if (!S.projects.length) {
-    $('page').innerHTML = `<div class="empty"><h2>Start with your projects</h2><p>Bring over the records from the HTML version, or add your first project by hand.</p><button class="btn go" data-do="import">Import from the HTML version</button><button class="btn" data-do="new-project">Add a project</button></div>`;
+    $('page').innerHTML = `<div class="empty"><h2>Start with your projects</h2><p>BillableFlow is time tracking for drafters. Bring over the records from the HTML version, or add your first project by hand.</p><button class="btn go" data-do="import">Import from the HTML version</button><button class="btn" data-do="new-project">Add a project</button></div>`;
     return;
   }
   const q = $('search').value.trim().toLowerCase();
@@ -254,7 +254,7 @@ async function lookForUpdate() {
 function drawSettings() {
   const s = B.settings, second = s.last_backup?.second_error;
   $('page').innerHTML = `
-    <div class="block"><h2>Updates</h2><p>You have version ${esc(B.version)}. ${update ? `<strong>Version ${esc(update.version)} is ready to install.</strong>` : 'When you are sent a new version, install it here. Your records stay in place and are backed up first.'}</p>
+    <div class="block"><h2>Updates</h2><p>You have BillableFlow ${esc(B.version)}, time tracking for drafters. ${update ? `<strong>Version ${esc(update.version)} is ready to install.</strong>` : 'When you are sent a new version, install it here. Your records stay in place and are backed up first.'}</p>
       ${update ? '<button class="btn go" data-do="update-found">Install the update</button>' : ''}<button class="btn ${update ? '' : 'go'}" data-do="update-file">Install an update file</button></div>
     <div class="block"><h2>Update folder</h2><p>Save new versions in this folder and BillableFlow will tell you when one is there.</p><p class="path">${esc(s.update_dir || 'No folder chosen.')}</p>
       <button class="btn" data-do="updates-folder">Choose a folder</button>${s.update_dir ? '<button class="btn" data-do="check-updates">Check now</button>' : ''}</div>

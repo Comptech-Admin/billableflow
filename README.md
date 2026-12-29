@@ -1,4 +1,6 @@
-# BillableFlow for Windows
+# BillableFlow
+**Time tracking for drafters**, for Windows 11. Records drawing time, revisions and rates by client and project, and reminds you to start the timer when you draw in CAD.
+
 Tauri 2 window (`app`), records and billing logic (`core`), screens (`ui`), installer (`installer`).
 
 - Logic tests: `cargo test -p billableflow-core`

@@ -1,8 +1,8 @@
 [package]
 name = "billableflow"
-version = "1.2.0"
+version = "1.2.1"
 edition = "2021"
-description = "BillableFlow"
+description = "BillableFlow - Time tracking for drafters"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
