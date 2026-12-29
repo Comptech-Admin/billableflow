@@ -29,6 +29,10 @@ struct Inner {
     reminder: Option<Reminder>,
     /// The small timer was moved, and its new place is not saved yet.
     moved: bool,
+    /// When she was asked about closing with the timer on, until the page shows the question.
+    close_asked: Option<i64>,
+    /// She chose to close anyway.
+    leaving: bool,
 }
 struct App(Mutex<Inner>);
 
@@ -56,6 +60,17 @@ impl Inner {
         self.settings.last_backup = Some(o.clone());
         self.save_settings()?;
         Ok(o)
+    }
+    /// Whether to ask before closing. Never blocks a page that has stopped answering:
+    /// if the last question did not appear within two seconds, closing works.
+    fn ask_before_closing(&mut self) -> bool {
+        let t = now();
+        let running = self.store().ok().and_then(|s| s.timer(t).ok().flatten()).is_some_and(|t| t.running);
+        if self.leaving || !running || self.close_asked.is_some_and(|at| t - at > 2000) {
+            return false;
+        }
+        self.close_asked.get_or_insert(t);
+        true
     }
     /// True when there are changes that are not in a good backup yet.
     fn stale(&self) -> bool {
@@ -289,6 +304,20 @@ fn show_main(app: AppHandle, describe: Option<bool>) {
     }
 }
 
+/// The question about closing is on the screen.
+#[tauri::command]
+fn close_shown(app: State<App>) {
+    app.get().close_asked = None;
+}
+#[tauri::command(async)]
+fn close_answer(window: WebviewWindow, app: State<App>, minimize: bool) -> Res<()> {
+    if minimize {
+        return window.minimize().map_err(text);
+    }
+    app.get().leaving = true;
+    window.close().map_err(text)
+}
+
 fn close_reminder(app: &AppHandle) {
     app.state::<App>().get().reminder = None;
     if let Some(w) = app.get_webview_window("reminder") {
@@ -508,7 +537,7 @@ fn open(app: &AppHandle) -> Result<Inner, Box<dyn std::error::Error>> {
     }
     let records = dir.join("records.db");
     let store = Store::open(Path::new(&records)).map_err(text);
-    Ok(Inner { store, records, settings, settings_file, backup_error: None, watch: Watch::default(), reminder: None, moved: false })
+    Ok(Inner { store, records, settings, settings_file, backup_error: None, watch: Watch::default(), reminder: None, moved: false, close_asked: None, leaving: false })
 }
 
 fn main() {
@@ -522,7 +551,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             load, timer, timer_start, timer_edit, timer_action, save_project, save_work_types,
-            open_programs, reminder, reminder_answer, reminder_status, reminder_wake, small_timer, small_timer_on_top, show_main, save_entry, delete_entry, undelete_entry,
+            open_programs, reminder, reminder_answer, reminder_status, reminder_wake, small_timer, small_timer_on_top, close_shown, close_answer, show_main, save_entry, delete_entry, undelete_entry,
             set_billed, history, report, save_csv, print, backup_state, backups, backup_now, preview, restore,
             set_setting, find_update, check_update, install_update, import_html, pick
         ])
@@ -610,9 +639,18 @@ fn main() {
             if let WindowEvent::Destroyed = event {
                 w.app_handle().exit(0); // the reminder must not keep the program running
             }
-            if let WindowEvent::CloseRequested { .. } = event {
+            // Windows shutting down and updates do not come through here, so they never wait for an answer.
+            if let WindowEvent::CloseRequested { api, .. } = event {
                 let app = w.state::<App>();
                 let mut a = app.get();
+                if a.ask_before_closing() {
+                    api.prevent_close();
+                    drop(a);
+                    let _ = w.unminimize();
+                    let _ = w.set_focus();
+                    let _ = w.emit_to("main", "closing", ());
+                    return;
+                }
                 if let Ok(s) = a.store() {
                     let _ = s.timer_heartbeat(now());
                 }

@@ -46,6 +46,9 @@
 </div>
 <div id="recover" class="recover" hidden></div>
 <dialog id="dialog"></dialog>
+<dialog id="closing" aria-labelledby="closing-title"><h2 id="closing-title">The timer is running</h2>
+  <div class="body"><p class="w">To keep working in CAD, minimize BillableFlow instead. The small timer and the reminder stay on.</p><p class="w">If you close it, your time so far is kept. If it stays closed for more than 5 minutes, it asks when you open it again whether to count that time.</p></div>
+  <div class="acts"><button class="btn l" id="closing-close">Close anyway</button><button class="btn" id="closing-cancel">Cancel</button><button class="btn go" id="closing-min">Minimize</button></div></dialog>
 <div id="toast" class="toast" role="status" hidden></div>
 <script src="common.js"></script>
 <script src="app.js"></script>

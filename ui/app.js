@@ -508,5 +508,14 @@ window.__TAURI__.event.listen('changed', async () => {
   }
   if (timing && !S.timer) timerSaved(); // from the small timer
 });
+// Has its own box, so an entry she is typing stays as it is underneath.
+window.__TAURI__.event.listen('closing', () => {
+  if (!$('closing').open) $('closing').showModal();
+  $('closing-min').focus();
+  invoke('close_shown');
+});
+$('closing-cancel').onclick = () => $('closing').close();
+$('closing-min').onclick = () => { $('closing').close(); attempt(() => invoke('close_answer', { minimize: true })); };
+$('closing-close').onclick = () => { $('closing').close(); attempt(() => invoke('close_answer', { minimize: false })); };
 window.__TAURI__.event.listen('describe', () => { $('t-work').focus(); toast('Describe the work, then save.'); });
 refresh();
