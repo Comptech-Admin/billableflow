@@ -1,5 +1,5 @@
 //! The timer is stored as clock times, so its length never depends on ticks.
-use crate::store::{log, tidy, Entry, Store};
+use crate::store::{log, tidy, Entry, Store, MAX_FLAT};
 use crate::{fail, Result};
 use chrono::{Local, TimeZone};
 use rusqlite::{params, OptionalExtension};
@@ -15,6 +15,8 @@ pub struct Job {
     pub work: String,
     pub rate_cents: i64,
     pub billable: bool,
+    #[serde(default)]
+    pub flat_cents: Option<i64>,
     #[serde(default)]
     pub work_type: String,
     #[serde(default)]
@@ -49,7 +51,7 @@ impl Store {
         Ok(self
             .conn
             .query_row(
-                "SELECT project_id, work, rate_cents, billable, date, accum_ms, started_ms, seen_ms, work_type, revision, requested_by FROM timer",
+                "SELECT project_id, work, rate_cents, billable, date, accum_ms, started_ms, seen_ms, work_type, revision, requested_by, flat_cents FROM timer",
                 [],
                 |r| {
                     let (accum_ms, started_ms, seen_ms): (i64, Option<i64>, i64) = (r.get(5)?, r.get(6)?, r.get(7)?);
@@ -64,6 +66,7 @@ impl Store {
                             work_type: r.get(8)?,
                             revision: r.get(9)?,
                             requested_by: r.get(10)?,
+                            flat_cents: r.get(11)?,
                         },
                         date: r.get(4)?,
                         running: started_ms.is_some(),
@@ -88,11 +91,11 @@ impl Store {
 
     fn put(&self, t: &Timer) -> Result<()> {
         self.conn.execute(
-            "INSERT OR REPLACE INTO timer (one, project_id, work, rate_cents, billable, date, accum_ms, started_ms, seen_ms, work_type, revision, requested_by)
-             VALUES (1,?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)",
+            "INSERT OR REPLACE INTO timer (one, project_id, work, rate_cents, billable, date, accum_ms, started_ms, seen_ms, work_type, revision, requested_by, flat_cents)
+             VALUES (1,?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12)",
             params![
                 t.job.project_id, t.job.work, t.job.rate_cents, t.job.billable, t.date, t.accum_ms, t.started_ms, t.seen_ms,
-                t.job.work_type, t.job.revision, t.job.requested_by
+                t.job.work_type, t.job.revision, t.job.requested_by, t.job.flat_cents
             ],
         )?;
         Ok(())
@@ -102,6 +105,7 @@ impl Store {
         self.project(&j.project_id)?;
         j.work = j.work.trim().into();
         j.rate_cents = j.rate_cents.clamp(0, 10_000_000);
+        j.flat_cents = j.flat_cents.filter(|_| j.billable).map(|f| f.clamp(0, MAX_FLAT));
         tidy(&mut j.work_type, &mut j.revision, &mut j.requested_by);
         Ok(j)
     }
@@ -130,8 +134,8 @@ impl Store {
     pub fn timer_edit(&mut self, job: Job) -> Result<()> {
         let j = self.job(job)?;
         self.conn.execute(
-            "UPDATE timer SET project_id=?1, work=?2, rate_cents=?3, billable=?4, work_type=?5, revision=?6, requested_by=?7",
-            params![j.project_id, j.work, j.rate_cents, j.billable, j.work_type, j.revision, j.requested_by],
+            "UPDATE timer SET project_id=?1, work=?2, rate_cents=?3, billable=?4, work_type=?5, revision=?6, requested_by=?7, flat_cents=?8",
+            params![j.project_id, j.work, j.rate_cents, j.billable, j.work_type, j.revision, j.requested_by, j.flat_cents],
         )?;
         Ok(())
     }
@@ -190,6 +194,7 @@ impl Store {
             minutes: ((t.elapsed_ms + 30_000) / 60_000).max(1),
             rate_cents: t.job.rate_cents,
             billable: t.job.billable,
+            flat_cents: t.job.flat_cents,
             work_type: t.job.work_type,
             revision: t.job.revision,
             requested_by: t.job.requested_by,

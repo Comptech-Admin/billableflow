@@ -6,7 +6,8 @@ use std::path::{Path, PathBuf};
 
 /// Marks a SQLite file as ours ("BFlw").
 pub const APP_ID: i64 = 0x4246_6c77;
-pub const SCHEMA: i64 = 2;
+pub const SCHEMA: i64 = 3;
+pub(crate) const MAX_FLAT: i64 = 100_000_000;
 const MAX_MINUTES: i64 = 31 * 24 * 60;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -31,6 +32,12 @@ pub struct Entry {
     pub minutes: i64,
     pub rate_cents: i64,
     pub billable: bool,
+    /// A flat price for the whole entry, used instead of the hourly rate.
+    #[serde(default)]
+    pub flat_cents: Option<i64>,
+    /// She said it is right that this entry has no charge, so it is not flagged.
+    #[serde(default)]
+    pub no_charge: bool,
     #[serde(default)]
     pub billed_at: Option<String>,
     /// These three are kept as text, so renaming a work type never rewrites past entries.
@@ -73,10 +80,10 @@ pub fn now_text() -> String {
 }
 
 pub(crate) const ENTRY_SQL: &str = "SELECT e.id, e.project_id, e.date, e.work, e.minutes, e.rate_cents, e.billable,
-    e.billed_at, p.client, p.name, e.work_type, e.revision, e.requested_by FROM entries e JOIN projects p ON p.id = e.project_id";
+    e.billed_at, p.client, p.name, e.work_type, e.revision, e.requested_by, e.flat_cents, e.no_charge FROM entries e JOIN projects p ON p.id = e.project_id";
 
 pub(crate) fn entry_row(r: &Row) -> rusqlite::Result<Entry> {
-    let (minutes, rate_cents, billable) = (r.get(4)?, r.get(5)?, r.get(6)?);
+    let (minutes, rate_cents, billable, flat_cents) = (r.get(4)?, r.get(5)?, r.get(6)?, r.get::<_, Option<i64>>(13)?);
     Ok(Entry {
         id: r.get(0)?,
         project_id: r.get(1)?,
@@ -91,7 +98,9 @@ pub(crate) fn entry_row(r: &Row) -> rusqlite::Result<Entry> {
         work_type: r.get(10)?,
         revision: r.get(11)?,
         requested_by: r.get(12)?,
-        amount_cents: if billable { amount_cents(minutes, rate_cents) } else { 0 },
+        flat_cents,
+        no_charge: r.get(14)?,
+        amount_cents: if billable { flat_cents.unwrap_or_else(|| amount_cents(minutes, rate_cents)) } else { 0 },
     })
 }
 
@@ -186,6 +195,16 @@ impl Store {
                 "CREATE TABLE work_types (place INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE, rate_cents INTEGER CHECK (rate_cents >= 0));
                  INSERT INTO work_types (name) VALUES ('Drafting'), ('Redlines'), ('Site measure'), ('Engineer coordination'), ('Rush');
                  PRAGMA user_version = 2;",
+            )?;
+            tx.commit()?;
+        }
+        if self.version()? < 3 {
+            let tx = self.conn.transaction()?;
+            tx.execute_batch(
+                "ALTER TABLE entries ADD COLUMN flat_cents INTEGER CHECK (flat_cents >= 0);
+                 ALTER TABLE entries ADD COLUMN no_charge INTEGER NOT NULL DEFAULT 0;
+                 ALTER TABLE timer ADD COLUMN flat_cents INTEGER;
+                 PRAGMA user_version = 3;",
             )?;
             tx.commit()?;
         }
@@ -315,6 +334,12 @@ impl Store {
         if !(0..=10_000_000).contains(&e.rate_cents) {
             return fail("Enter an hourly rate between $0 and $100,000.");
         }
+        if !e.billable {
+            e.flat_cents = None;
+        }
+        if e.flat_cents.is_some_and(|f| !(0..=MAX_FLAT).contains(&f)) {
+            return fail("Enter a flat price between $0 and $1,000,000.");
+        }
         let before = if e.id.is_empty() { None } else { Some(self.entry(&e.id)?) };
         if before.as_ref().is_some_and(|b| b.billed_at.is_some()) {
             return fail("This entry is billed and locked. Mark it unbilled first.");
@@ -324,7 +349,12 @@ impl Store {
             e.id = uuid::Uuid::new_v4().to_string();
         }
         write_entry(&tx, &e)?;
-        let after = tx.query_row(&format!("{ENTRY_SQL} WHERE e.id = ?1"), [&e.id], entry_row)?;
+        let read = || tx.query_row(&format!("{ENTRY_SQL} WHERE e.id = ?1"), [&e.id], entry_row);
+        let mut after = read()?;
+        if after.no_charge && after.amount_cents > 0 {
+            tx.execute("UPDATE entries SET no_charge = 0 WHERE id = ?1", [&e.id])?;
+            after = read()?;
+        }
         log(&tx, &e.id, if before.is_some() { "entry changed" } else { "entry added" }, before.as_ref(), Some(&after))?;
         tx.commit()?;
         Ok(after)
@@ -396,12 +426,13 @@ pub(crate) fn tidy(work_type: &mut String, revision: &mut String, requested_by: 
 
 pub(crate) fn write_entry(conn: &Connection, e: &Entry) -> Result<()> {
     conn.execute(
-        "INSERT INTO entries (id, project_id, date, work, minutes, rate_cents, billable, billed_at, work_type, revision, requested_by)
-         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)
+        "INSERT INTO entries (id, project_id, date, work, minutes, rate_cents, billable, billed_at, work_type, revision, requested_by,
+         flat_cents, no_charge) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13)
          ON CONFLICT(id) DO UPDATE SET project_id=?2, date=?3, work=?4, minutes=?5, rate_cents=?6, billable=?7,
-         work_type=?9, revision=?10, requested_by=?11",
+         work_type=?9, revision=?10, requested_by=?11, flat_cents=?12, no_charge=?13",
         params![
-            e.id, e.project_id, e.date, e.work, e.minutes, e.rate_cents, e.billable, e.billed_at, e.work_type, e.revision, e.requested_by
+            e.id, e.project_id, e.date, e.work, e.minutes, e.rate_cents, e.billable, e.billed_at, e.work_type, e.revision, e.requested_by,
+            e.flat_cents, e.no_charge
         ],
     )?;
     Ok(())

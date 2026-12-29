@@ -35,7 +35,7 @@ function render() {
 }
 
 /* Time log */
-const entryRow = (e, showDay) => `<tr data-id="${esc(e.id)}" class="${e.billable && !e.billed_at ? '' : 'dim'}"><td class="day">${showDay ? day(e.date) : ''}</td><td>${esc(e.client)}</td><td>${esc(e.project)}</td><td>${esc(e.work)}${detail(e) ? `<div class="sub">${esc(detail(e))}</div>` : ''}</td><td class="n">${hm(e.minutes)}</td><td class="n">${e.billable ? money(e.rate_cents) : ''}</td><td class="n">${e.billable ? money(e.amount_cents) : ''}</td><td class="nw">${statusOf(e)}</td></tr>`;
+const entryRow = (e, showDay) => `<tr data-id="${esc(e.id)}" class="${e.billable && !e.billed_at ? '' : 'dim'}"><td class="day">${showDay ? day(e.date) : ''}</td><td>${esc(e.client)}</td><td>${esc(e.project)}</td><td>${esc(e.work)}${detail(e) ? `<div class="sub">${esc(detail(e))}</div>` : ''}</td><td class="n">${hm(e.minutes)}</td><td class="n">${e.flat_cents !== null ? 'Flat price' : e.billable ? money(e.rate_cents) : ''}</td><td class="n">${forgotten(e) ? '<span class="flag">No charge?</span>' : e.billable ? money(e.amount_cents) : ''}</td><td class="nw">${statusOf(e)}</td></tr>`;
 const entryTable = (list, foot = '') => `<table><thead><tr><th>Date<th>Client<th>Project<th>Work<th class="n">Time<th class="n">Rate<th class="n">Amount<th>Status</tr></thead><tbody>${list.map((e, i) => entryRow(e, !i || list[i - 1].date !== e.date)).join('')}</tbody>${foot}</table>`;
 
 function drawLog() {
@@ -44,11 +44,12 @@ function drawLog() {
     return;
   }
   const q = $('search').value.trim().toLowerCase();
-  const list = q ? S.entries.filter(e => `${e.client} ${e.project} ${e.work} ${detail(e)} ${statusOf(e)}`.toLowerCase().includes(q)) : S.entries;
+  const list = q ? S.entries.filter(e => `${e.client} ${e.project} ${e.work} ${detail(e)} ${statusOf(e)}${e.flat_cents !== null ? ' flat price' : ''}${forgotten(e) ? ' no charge?' : ''}`.toLowerCase().includes(q)) : S.entries;
   $('page').innerHTML = list.length
     ? entryTable(list.slice(0, shown)) + (list.length > shown ? `<div class="block"><button class="btn" data-do="more">Show older entries</button></div>` : '')
     : `<div class="empty"><h2>${q ? 'Nothing matches that search' : 'No time recorded yet'}</h2><p>${q ? 'Try a client, a project or part of the work description.' : 'Choose a project on the right and press Start, or use Add time.'}</p></div>`;
-  $('foot').textContent = `${plural(list.length, 'entry')}, ${hm(list.reduce((s, e) => s + e.minutes, 0))} total`;
+  const free = S.entries.filter(forgotten).length;
+  $('foot').innerHTML = `<span>${plural(list.length, 'entry')}, ${hm(list.reduce((s, e) => s + e.minutes, 0))} total</span>${q === 'no charge?' ? '<button class="link" data-do="show-all">Show everything</button>' : free ? `<button class="link flag" data-do="show-free">${plural(free, 'entry')} with no charge. Show ${free === 1 ? 'it' : 'them'}</button>` : ''}`;
 }
 
 /* Projects */
@@ -96,23 +97,29 @@ function entryDialog(e) {
     <div class="field w" id="e-by-box"><label for="e-by">Revision asked for by</label><input id="e-by" list="askers" value="${esc(last?.requested_by)}" ${dis}></div>
     <div class="field"><label for="e-date">Date</label><input id="e-date" type="date" value="${e?.date || S.today}" ${dis}></div>
     <div class="field"><label for="e-time">Time, such as 1:30 or 1.5</label><input id="e-time" value="${e ? hm(e.minutes) : ''}" ${dis}></div>
-    <div class="field"><label for="e-rate">Rate per hour</label><input id="e-rate" inputmode="decimal" value="${(rate / 100).toFixed(2)}" ${dis}></div>
-    <div class="field"><label for="e-billable">Billing</label><select id="e-billable" ${dis}><option value="1">Billable</option><option value="" ${e && !e.billable ? 'selected' : ''}>Non-billable</option></select></div>
-    <div class="w" id="e-sum"></div>${e ? '<div class="w"><button type="button" class="link" id="e-log">Show changes</button></div>' : ''}`,
+    <div class="field"><label for="e-rate" id="e-rate-label">Rate per hour</label><input id="e-rate" inputmode="decimal" value="${dollars(e?.flat_cents ?? rate)}" ${dis}></div>
+    <div class="field"><label for="e-billable">Billing</label><select id="e-billable" ${dis}><option value="1">Hourly</option><option value="flat">Flat price</option><option value="">Non-billable</option></select></div>
+    <div class="w" id="e-sum"></div>
+    <label class="check w" id="e-free-box"><input type="checkbox" id="e-free" ${e?.no_charge ? 'checked' : ''} ${dis}> This is right. Do not flag it</label>${e ? '<div class="w"><button type="button" class="link" id="e-log">Show changes</button></div>' : ''}`,
     [e && !locked && { text: 'Delete', left: true, run: remove }, e?.billable && { text: locked ? 'Mark unbilled' : 'Mark billed', left: true, run: billed },
       { text: locked ? 'Close' : 'Cancel' }, !locked && { text: 'Save', go: true, run: save }]);
   const sum = () => {
-    const m = parseTime($('e-time').value), r = parseRate($('e-rate').value);
-    $('e-sum').textContent = m && r !== null ? `${hm(m)}${$('e-billable').value ? `, ${money(Math.floor((m * r + 30) / 60))}` : ', not billed'}` : '';
+    const m = parseTime($('e-time').value), c = readCharge($('e-rate'), $('e-billable'), true);
+    const amount = !m || !c ? null : !c.billable ? 0 : c.flat_cents ?? Math.floor((m * c.rate_cents + 30) / 60);
+    $('e-sum').textContent = amount === null ? '' : `${hm(m)}, ${amount ? money(amount) : 'no charge'}`;
+    $('e-free-box').hidden = amount !== 0;
   };
+  $('e-billable').value = chargeKind(e);
+  labelCharge($('e-rate-label'), $('e-billable'));
+  $('e-billable').onchange = () => { switchCharge($('e-rate-label'), $('e-rate'), $('e-billable'), () => rateFor($('e-project').value, $('e-type').value)); sum(); };
   ['e-time', 'e-rate', 'e-billable'].forEach(i => $(i).addEventListener('input', sum));
   const showBy = () => { $('e-by-box').hidden = !isRevision($('e-rev').value); };
   $('e-rev').onchange = showBy;
   showBy();
-  $('e-type').onchange = typeChanged($('e-type'), $('e-rate'), $('e-project'), sum);
+  $('e-type').onchange = typeChanged($('e-type'), $('e-rate'), $('e-project'), $('e-billable'), sum);
   $('e-project').onchange = () => {
     const to = $('e-project').value;
-    $('e-rate').value = dollars(rateFor(to, $('e-type').value));
+    if ($('e-billable').value !== 'flat') $('e-rate').value = dollars(rateFor(to, $('e-type').value));
     $('e-rev').innerHTML = revisionOptions(to, lastOn(to)?.revision);
     $('e-by').value = lastOn(to)?.requested_by || '';
     showBy();
@@ -121,14 +128,13 @@ function entryDialog(e) {
   sum();
   if (e) $('e-log').onclick = async () => {
     const h = await invoke('history', { id: e.id });
-    const say = x => x ? `${x.date}, ${hm(x.minutes)}, ${x.billable ? money(x.rate_cents) + '/hour' : 'non-billable'}, ${x.work}${detail(x) ? ` (${detail(x)})` : ''}` : '';
+    const say = x => x ? `${x.date}, ${hm(x.minutes)}, ${!x.billable ? 'non-billable' : (x.flat_cents ?? null) !== null ? `${money(x.flat_cents)} flat price` : `${money(x.rate_cents)}/hour`}, ${x.work}${detail(x) ? ` (${detail(x)})` : ''}` : '';
     $('e-log').parentElement.innerHTML = `<div class="log">${h.map(c => `<div>${esc(when(c.at))}: ${esc(c.action)}. ${esc(say(c.after || c.before))}</div>`).join('') || 'No changes recorded.'}</div>`;
   };
   async function save() {
-    const minutes = parseTime($('e-time').value), rate_cents = parseRate($('e-rate').value);
+    const minutes = parseTime($('e-time').value);
     if (!minutes) throw 'Enter the time as hours and minutes, such as 1:30.';
-    if (rate_cents === null) throw 'Enter the rate as dollars, such as 85 or 85.50.';
-    await invoke('save_entry', { entry: { id: e?.id || '', project_id: $('e-project').value, date: $('e-date').value, work: $('e-work').value, work_type: $('e-type').value, revision: $('e-rev').value, requested_by: $('e-by').value, minutes, rate_cents, billable: !!$('e-billable').value } });
+    await invoke('save_entry', { entry: { id: e?.id || '', project_id: $('e-project').value, date: $('e-date').value, work: $('e-work').value, work_type: $('e-type').value, revision: $('e-rev').value, requested_by: $('e-by').value, minutes, no_charge: !$('e-free-box').hidden && $('e-free').checked, ...readCharge($('e-rate'), $('e-billable')) } });
     await refresh();
   }
   async function remove() {
@@ -140,11 +146,24 @@ function entryDialog(e) {
 }
 
 const dollars = c => (c / 100).toFixed(2);
+/* What an entry costs: an hourly rate, a flat price, or nothing. One box holds the rate or the price. */
+const chargeKind = e => !e ? '1' : !e.billable ? '' : (e.flat_cents ?? null) !== null ? 'flat' : '1';
+const labelCharge = (label, kind) => { label.textContent = kind.value === 'flat' ? 'Flat price' : 'Rate per hour'; };
+function switchCharge(label, box, kind, rate) {
+  const wasFlat = label.textContent === 'Flat price';
+  labelCharge(label, kind);
+  if (kind.value === 'flat') { box.value = ''; box.placeholder = '0.00'; box.focus(); } else if (wasFlat) box.value = dollars(rate());
+}
+function readCharge(box, kind, quiet) {
+  const flat = kind.value === 'flat', cents = flat && !box.value.trim() ? 0 : parseRate(box.value);
+  if (cents === null) { if (quiet) return null; throw flat ? 'Enter the flat price as dollars, such as 250.' : 'Enter the rate as dollars, such as 85 or 85.50.'; }
+  return { billable: !!kind.value, rate_cents: flat ? 0 : cents, flat_cents: flat ? cents : null };
+}
 // Fills in the rate when the old or new type has one of its own. Otherwise a rate she typed stays.
-function typeChanged(type, rate, projectSelect, then) {
+function typeChanged(type, rate, projectSelect, kind, then) {
   let before = type.value;
   return () => {
-    if (typeRate(type.value) !== null || typeRate(before) !== null) rate.value = dollars(rateFor(projectSelect.value, type.value));
+    if (kind.value !== 'flat' && (typeRate(type.value) !== null || typeRate(before) !== null)) rate.value = dollars(rateFor(projectSelect.value, type.value));
     before = type.value;
     return then();
   };
@@ -158,7 +177,7 @@ async function drawReports() {
   if (!r || tab !== 'reports') return;
   const clients = [...new Set(S.projects.map(p => p.client))];
   const opt = (v, t, cur) => `<option value="${esc(v)}" ${v === (cur || '') ? 'selected' : ''}>${esc(t)}</option>`;
-  const unbilled = r.entries.filter(e => e.billable && !e.billed_at);
+  const unbilled = r.entries.filter(e => e.billable && !e.billed_at), free = r.entries.filter(forgotten).length;
   const range = f.from && f.to ? `${day(f.from)} to ${day(f.to)}` : f.from ? `From ${day(f.from)}` : f.to ? `Through ${day(f.to)}` : 'All dates';
   const t = r.total;
   const amounts = l => `<td>${esc(l.label || 'Not set')}</td><td class="n">${hm(l.billable_minutes)}</td><td class="n">${hm(l.nonbillable_minutes)}</td><td class="n">${money(l.amount_cents)}</td>`;
@@ -171,6 +190,7 @@ async function drawReports() {
       <button class="btn" data-range="0">This month</button><button class="btn" data-range="-1">Last month</button><button class="btn" data-range="all">All dates</button></div>
     <div class="bar"><button class="btn go" data-do="print" ${r.entries.length ? '' : 'disabled'}>Print or save as PDF</button><button class="btn" data-do="csv" ${r.entries.length ? '' : 'disabled'}>Save for Excel</button>
       <button class="btn grow" data-do="bill" ${unbilled.length ? '' : 'disabled'}>Mark ${unbilled.length ? plural(unbilled.length, 'entry') : 'entries'} billed</button></div>
+    ${free ? `<div class="bar flag">${plural(free, 'entry')} here ${free === 1 ? 'has' : 'have'} no charge. Check ${free === 1 ? 'it' : 'them'} before you bill. This note does not print.</div>` : ''}
     <div class="print-head"><div>${esc(B.settings.report_name)}</div><h1>${esc([f.client || project(f.project_id)?.client || 'All clients', project(f.project_id)?.name].filter(Boolean).join(', '))}</h1><div>${esc(range)}</div></div>
     ${r.entries.length ? `<table><thead><tr><th>Client<th>Project<th class="n">Billable<th class="n">Non-billable<th class="n">Amount</tr></thead><tbody>${r.projects.map(l => `<tr><td>${esc(l.client)}</td><td>${esc(l.project)}</td><td class="n">${hm(l.billable_minutes)}</td><td class="n">${hm(l.nonbillable_minutes)}</td><td class="n">${money(l.amount_cents)}</td></tr>`).join('')}</tbody><tfoot><tr><td colspan="2">Total</td><td class="n">${hm(t.billable_minutes)}</td><td class="n">${hm(t.nonbillable_minutes)}</td><td class="n">${money(t.amount_cents)}</td></tr></tfoot></table>
       ${r.revisions.length ? `<h3 class="sec">By revision</h3><table><thead><tr><th>Project<th>Revision<th class="n">Billable<th class="n">Non-billable<th class="n">Amount</tr></thead><tbody>${r.revisions.map((l, i) => `<tr><td>${i && r.revisions[i - 1].project === l.project && r.revisions[i - 1].client === l.client ? '' : `${esc(l.client)}, ${esc(l.project)}`}</td>${amounts(l)}</tr>`).join('')}</tbody></table>` : ''}
@@ -243,7 +263,8 @@ function drawSettings() {
     <div class="block"><h2>Timer reminder</h2><p>If you draw for two minutes with no timer on, a small window in the corner asks whether to start it. It works while BillableFlow is open or minimized.</p>
       <label class="check"><input type="checkbox" id="s-remind" ${s.reminder_off ? '' : 'checked'}> Remind me when no timer is on</label>
       <label class="check"><input type="checkbox" id="s-startup" ${B.starts_with_windows ? 'checked' : ''}> Open BillableFlow, minimized, when I sign in to Windows</label>
-      <p>AutoCAD, Revit, SketchUp, Chief Architect, SoftPlan and other common CAD programs are recognized.${s.cad_programs.length ? ' You added:' : ' If yours is not, open it, then add it here.'}</p>
+      <p id="r-status"></p>
+      <p>AutoCAD, DraftSight, Revit, SketchUp, Chief Architect, SoftPlan and other common CAD programs are recognized.${s.cad_programs.length ? ' You added:' : ' If yours is not, open it, then add it here.'}</p>
       ${s.cad_programs.map(c => `<div class="row added"><span>${esc(c)}</span><button class="link" data-uncad="${esc(c)}">Remove</button></div>`).join('')}<button class="btn" data-do="add-cad">Add a program that is open now</button></div>
     <div class="block"><h2>Backup folders</h2><p class="path">On this PC: ${esc(s.local_dir)}</p><button class="btn" data-do="local">Choose a folder</button>
       <p></p><p class="path ${second ? 'bad' : ''}">Second copy: ${esc(s.second_dir || 'none. If this PC fails, its backups go with it.')}${second ? `<br>${esc(second)}` : ''}</p>
@@ -252,10 +273,19 @@ function drawSettings() {
   drawTypes(S.work_types);
   const flip = (id, key) => { $(id).onchange = () => attempt(async () => { await invoke('set_setting', { key, value: $(id).checked ? 'on' : 'off' }); B = await invoke('backup_state'); toast('Saved.'); }); };
   flip('s-remind', 'reminder');
+  drawReminderStatus();
   flip('s-startup', 'startup');
   $('page').querySelectorAll('[data-uncad]').forEach(b => { b.onclick = () => attempt(async () => { await invoke('set_setting', { key: 'remove-cad', value: b.dataset.uncad }); await refresh(); }); });
   $('s-name').onchange = () => attempt(async () => { await invoke('set_setting', { key: 'name', value: $('s-name').value }); B = await invoke('backup_state'); toast('Saved.'); });
 }
+// Says why a reminder is or is not coming.
+async function drawReminderStatus() {
+  const r = await invoke('reminder_status');
+  if (!$('r-status')) return;
+  const seen = r.seen ? `Last saw ${esc(r.seen[0])} in use ${esc(whenIn(r.seen[1]).replace(',', ' at'))}.` : 'No CAD program seen in use since BillableFlow was opened.';
+  $('r-status').innerHTML = `${seen}${r.quiet_until ? ` You asked it to stay quiet until ${esc(quietTime(r.quiet_until))}. <button class="link" data-do="wake">Ask me as usual</button>` : ''}`;
+}
+const quietTime = t => iso(new Date(t)) === S.today ? new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : 'tomorrow';
 function drawTypes(list) {
   $('types').innerHTML = list.map(t => `<div class="type field"><input aria-label="Work type" placeholder="Work type" value="${esc(t.name)}"><input aria-label="Rate per hour" placeholder="Project rate" inputmode="decimal" value="${t.rate ?? (t.rate_cents === null ? '' : dollars(t.rate_cents))}"><button class="link">Remove</button></div>`).join('');
   $('types').querySelectorAll('button').forEach(b => { b.onclick = () => b.parentElement.remove(); });
@@ -288,8 +318,9 @@ function drawTimer() {
   $('t-project').value = sel && [...$('t-project').options].some(o => o.value === sel) ? sel : $('t-project').options[0].value;
   if (t) {
     if (document.activeElement !== $('t-work')) $('t-work').value = t.work;
-    if (document.activeElement !== $('t-rate')) $('t-rate').value = (t.rate_cents / 100).toFixed(2);
-    $('t-billable').value = t.billable ? '1' : '';
+    if (document.activeElement !== $('t-rate')) $('t-rate').value = dollars(t.flat_cents ?? t.rate_cents);
+    $('t-billable').value = chargeKind(t);
+    labelCharge($('t-rate-label'), $('t-billable'));
     if (document.activeElement !== $('t-by')) $('t-by').value = t.requested_by;
     fillKinds(t.work_type, t.revision);
   } else if (!$('t-rate').value) projectPicked();
@@ -297,6 +328,7 @@ function drawTimer() {
   $('askers').innerHTML = [...new Set(S.entries.map(e => e.requested_by).filter(Boolean))].slice(0, 40).map(n => `<option value="${esc(n)}">`).join('');
   $('t-client').textContent = S.projects.find(p => p.id === $('t-project').value)?.client || '';
   $('works').innerHTML = [...new Set(S.entries.map(e => e.work))].slice(0, 40).map(w => `<option value="${esc(w)}">`).join('');
+  $('t-small').checked = B.settings.small_timer;
   $('t-buttons').innerHTML = !t ? `<button type="button" class="btn go wide" data-do="start" ${S.projects.some(p => !p.archived) ? '' : 'disabled'}>Start</button>`
     : `<button type="button" class="btn" data-do="${t.running ? 'pause' : 'resume'}">${t.running ? 'Pause' : 'Resume'}</button><button type="button" class="btn stop" data-do="stop">Stop and save</button>`;
   drawClock();
@@ -315,15 +347,13 @@ function askGap([from, to]) {
     [{ text: 'No, leave it out', run: answer('skip') }, { text: 'Yes, count it', go: true, run: answer('count') }], true);
 }
 const timerFields = () => {
-  const rate_cents = parseRate($('t-rate').value);
-  if (rate_cents === null) throw 'Enter the rate as dollars, such as 85 or 85.50.';
-  return { job: { project_id: $('t-project').value, work: $('t-work').value, rate_cents, billable: !!$('t-billable').value, work_type: $('t-type').value, revision: $('t-rev').value, requested_by: $('t-by').value } };
+  return { job: { ...readCharge($('t-rate'), $('t-billable')), project_id: $('t-project').value, work: $('t-work').value, work_type: $('t-type').value, revision: $('t-rev').value, requested_by: $('t-by').value } };
 };
 function projectPicked() {
   const p = project($('t-project').value), last = lastOn(p?.id);
   fillKinds(last?.work_type, last?.revision); // carry on where this project left off
   $('t-by').value = last?.requested_by || '';
-  if (p) $('t-rate').value = dollars(rateFor(p.id, $('t-type').value));
+  if (p && $('t-billable').value !== 'flat') $('t-rate').value = dollars(rateFor(p.id, $('t-type').value));
   $('t-client').textContent = p?.client || '';
 }
 let typeWas = '';
@@ -333,17 +363,27 @@ function fillKinds(type, rev) {
   $('t-by-box').hidden = !isRevision($('t-rev').value);
   typeWas = $('t-type').value;
 }
+// A one-time rate or flat price must not carry over to the next job.
+function timerSaved() {
+  $('t-work').value = '';
+  if ($('t-billable').value === 'flat') { $('t-billable').value = '1'; labelCharge($('t-rate-label'), $('t-billable')); }
+  projectPicked();
+}
 async function timerChanged() {
   if (!S.timer) return;
   await invoke('timer_edit', timerFields());
   S.timer = await invoke('timer');
 }
+$('t-small').onchange = () => attempt(async () => { await invoke('small_timer', { on: $('t-small').checked }); B = await invoke('backup_state'); });
+// She may go straight from typing here to the small timer.
+window.addEventListener('blur', () => { if (S.timer && $('timer').contains(document.activeElement)) timerChanged().catch(() => {}); });
 $('timer').onsubmit = e => e.preventDefault();
 $('t-project').onchange = () => attempt(() => { projectPicked(); return timerChanged(); });
-['t-work', 't-rate', 't-billable', 't-by'].forEach(i => { $(i).onchange = () => attempt(timerChanged); });
+$('t-billable').onchange = () => attempt(() => { switchCharge($('t-rate-label'), $('t-rate'), $('t-billable'), () => rateFor($('t-project').value, $('t-type').value)); return timerChanged(); });
+['t-work', 't-rate', 't-by'].forEach(i => { $(i).onchange = () => attempt(timerChanged); });
 $('t-rev').onchange = () => attempt(() => { $('t-by-box').hidden = !isRevision($('t-rev').value); return timerChanged(); });
 $('t-type').onchange = () => attempt(() => {
-  if (typeRate($('t-type').value) !== null || typeRate(typeWas) !== null) $('t-rate').value = dollars(rateFor($('t-project').value, $('t-type').value));
+  if ($('t-billable').value !== 'flat' && (typeRate($('t-type').value) !== null || typeRate(typeWas) !== null)) $('t-rate').value = dollars(rateFor($('t-project').value, $('t-type').value));
   typeWas = $('t-type').value;
   return timerChanged();
 });
@@ -391,13 +431,15 @@ const actions = {
     if (!$('t-work').value.trim()) { $('t-work').focus(); return toast('Describe the work, then save.'); }
     await timerChanged();
     const e = await invoke('timer_action', { action: 'stop' });
-    $('t-work').value = '';
     $('t-work').blur();
     await refresh();
-    projectPicked(); // a one-time rate must not carry over to the next job
-    toast(`Saved ${hm(e.minutes)} for ${e.project}.`);
+    timerSaved();
+    if (forgotten(e)) toast(`Saved ${hm(e.minutes)} for ${e.project} with no charge.`, 'That is right', () => attempt(async () => { await invoke('save_entry', { entry: { ...e, no_charge: true } }); await refresh(); }));
+    else toast(`Saved ${hm(e.minutes)} for ${e.project}.`);
   },
-  discard: () => confirmBox('Discard this time?', `${clock(S.timer.elapsed_ms)} on the timer will be thrown away.`, 'Discard', async () => { await invoke('timer_action', { action: 'discard' }); $('t-work').value = ''; await refresh(); }),
+  discard: () => confirmBox('Discard this time?', `${clock(S.timer.elapsed_ms)} on the timer will be thrown away.`, 'Discard', async () => { await invoke('timer_action', { action: 'discard' }); await refresh(); timerSaved(); }),
+  'show-free': () => { $('search').value = 'No charge?'; drawLog(); },
+  'show-all': () => { $('search').value = ''; drawLog(); },
   'new-project': () => projectDialog(),
   more: () => { shown += 500; drawLog(); },
   print: () => invoke('print'),
@@ -428,6 +470,7 @@ const actions = {
     toast('Work types saved.');
   },
   'add-cad': addCad,
+  wake: async () => { await invoke('reminder_wake'); await drawReminderStatus(); },
   'no-second': async () => { await invoke('set_setting', { key: 'second', value: null }); await refresh(); },
 };
 document.addEventListener('click', e => {
@@ -450,14 +493,20 @@ setInterval(async () => {
     if (ticks % 1800 === 0) { await lookForUpdate(); if (update && tab === 'settings' && !$('dialog').open) render(); }
     if (++ticks % 20 === 0) {
       B = await invoke('backup_state');
-      if (iso(new Date()) !== S.today && !$('dialog').open) await refresh(); else drawBackupStatus();
+      if (iso(new Date()) !== S.today && !$('dialog').open) await refresh(); else { drawBackupStatus(); if (tab === 'settings') await drawReminderStatus(); }
     }
   } catch (e) { console.error(e); }
 }, 1000);
 window.__TAURI__.event.listen('changed', async () => {
-  if (tab !== 'settings') return refresh();
-  S = await invoke('load'); // leave half-typed settings alone
-  drawTimer();
-  drawSide();
+  const timing = !!S.timer;
+  if (tab !== 'settings') await refresh();
+  else {
+    S = await invoke('load'); // leave half-typed settings alone
+    B = await invoke('backup_state');
+    drawTimer();
+    drawSide();
+  }
+  if (timing && !S.timer) timerSaved(); // from the small timer
 });
+window.__TAURI__.event.listen('describe', () => { $('t-work').focus(); toast('Describe the work, then save.'); });
 refresh();

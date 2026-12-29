@@ -27,6 +27,7 @@
       <label id="t-state">Timer</label>
       <div id="t-clock" class="clock">0:00:00</div>
       <div class="pair" id="t-buttons"></div>
+      <label class="check"><input type="checkbox" id="t-small"> Keep a small timer on top</label>
     </div>
     <div class="cell"><label for="t-project">Project</label><select id="t-project"></select><div id="t-client" class="sub"></div></div>
     <div class="cell"><label for="t-work">Work</label><input id="t-work" list="works" placeholder="What are you working on?"><datalist id="works"></datalist></div>
@@ -36,8 +37,8 @@
     </div>
     <div class="cell" id="t-by-box" hidden><label for="t-by">Revision asked for by</label><input id="t-by" list="askers" placeholder="Name"></div><datalist id="askers"></datalist>
     <div class="cell two">
-      <div><label for="t-rate">Rate per hour</label><input id="t-rate" inputmode="decimal"></div>
-      <div><label for="t-billable">Billing</label><select id="t-billable"><option value="1">Billable</option><option value="">Non-billable</option></select></div>
+      <div><label for="t-rate" id="t-rate-label">Rate per hour</label><input id="t-rate" inputmode="decimal"></div>
+      <div><label for="t-billable">Billing</label><select id="t-billable"><option value="1">Hourly</option><option value="flat">Flat price</option><option value="">Non-billable</option></select></div>
     </div>
     <div class="cell" id="unbilled"></div>
     <div class="cell last" id="t-backup"></div>

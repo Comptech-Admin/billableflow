@@ -110,7 +110,7 @@ pub fn csv(r: &Report) -> String {
         let guard = if s.starts_with(['=', '+', '-', '@']) { "'" } else { "" };
         format!("\"{guard}{}\"", s.replace('"', "\"\""))
     };
-    let mut out = String::from("\u{feff}Date,Client,Project,Work,Minutes,Hours,Rate,Amount,Status,Work type,Revision,Requested by\r\n");
+    let mut out = String::from("\u{feff}Date,Client,Project,Work,Minutes,Hours,Rate,Amount,Status,Work type,Revision,Requested by,Priced\r\n");
     for e in &r.entries {
         let status = match (e.billable, &e.billed_at) {
             (false, _) => "Non-billable",
@@ -118,9 +118,10 @@ pub fn csv(r: &Report) -> String {
             _ => "Unbilled",
         };
         out += &format!(
-            "{},{},{},{},{},{:.2},{},{},{},{},{},{}\r\n",
+            "{},{},{},{},{},{:.2},{},{},{},{},{},{},{}\r\n",
             e.date, q(&e.client), q(&e.project), q(&e.work), e.minutes, e.minutes as f64 / 60.0,
-            dollars(e.rate_cents), dollars(e.amount_cents), status, q(&e.work_type), q(&e.revision), q(&e.requested_by)
+            if e.flat_cents.is_some() { String::new() } else { dollars(e.rate_cents) }, dollars(e.amount_cents), status, q(&e.work_type), q(&e.revision), q(&e.requested_by),
+            if !e.billable { "" } else if e.flat_cents.is_some() { "Flat" } else { "Hourly" }
         );
     }
     out

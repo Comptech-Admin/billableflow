@@ -361,14 +361,74 @@ fn version_1_records_upgrade_unchanged() {
     let sum = s.summary().unwrap();
     drop(s);
     assert_eq!(raw(&live), old);
-    let kept = d.path().join("records.before-v2.db");
+    let kept = d.path().join("records.before-v3.db");
     assert_eq!(fs::read(&kept).unwrap(), fs::read("tests/records-v1.db").unwrap());
     // opening again does not upgrade twice
     assert_eq!(Store::open(&live).unwrap().summary().unwrap(), sum);
 }
 
+/// tests/records-v2.db was written by version 1.1.0.
 #[test]
-fn version_1_backup_restores_into_version_2() {
+fn version_2_records_upgrade_unchanged() {
+    let d = TempDir::new().unwrap();
+    let live = d.path().join("records.db");
+    fs::copy("tests/records-v2.db", &live).unwrap();
+    let old = preview(&live).unwrap();
+    assert_eq!((old.entries, old.minutes, old.unbilled_cents), (3, 275, 3958));
+    let mut s = Store::open(&live).unwrap();
+    assert_eq!(s.summary().unwrap(), old);
+    assert_eq!(fs::read(d.path().join("records.before-v3.db")).unwrap(), fs::read("tests/records-v2.db").unwrap());
+    let all = s.entries().unwrap();
+    assert!(all.iter().all(|e| e.flat_cents.is_none() && !e.no_charge));
+    assert_eq!(all.iter().filter(|e| e.billed_at.is_some()).count(), 1);
+    assert!(all.iter().any(|e| (e.revision.as_str(), e.requested_by.as_str()) == ("Rev 1", "Sam Ortiz")));
+    assert_eq!(s.work_types().unwrap()[0].rate_cents, Some(9500));
+    let t = s.timer(0).unwrap().unwrap();
+    assert_eq!((t.job.work.as_str(), t.elapsed_ms, t.job.flat_cents), ("Pier notes", 60_000, None));
+    s.timer_stop(0).unwrap();
+}
+
+#[test]
+fn flat_prices_and_work_with_no_charge() {
+    let (d, mut s, set, p) = setup();
+    let flat = |m, f| Entry { flat_cents: Some(f), ..entry(&p, "2026-12-21", m, 0, true) };
+    let e = s.save_entry(flat(60, 25_000)).unwrap();
+    assert_eq!(e.amount_cents, 25_000);
+    // the price does not follow the time
+    assert_eq!(s.save_entry(Entry { minutes: 600, ..e.clone() }).unwrap().amount_cents, 25_000);
+    s.save_entry(entry(&p, "2026-12-21", 60, 8500, true)).unwrap();
+    assert!(s.save_entry(flat(60, -1)).is_err());
+    assert!(s.save_entry(flat(60, 100_000_001)).is_err());
+    // saving with no charge is allowed, and can be marked as right
+    let free = s.save_entry(entry(&p, "2026-12-21", 30, 8500, false)).unwrap();
+    let empty = s.save_entry(flat(30, 0)).unwrap();
+    assert_eq!((free.amount_cents, empty.amount_cents, free.no_charge), (0, 0, false));
+    let free = s.save_entry(Entry { no_charge: true, ..free }).unwrap();
+    assert!(free.no_charge);
+    // a charge added later clears the mark, and non-billable work keeps no price
+    assert!(!s.save_entry(Entry { billable: true, ..free }).unwrap().no_charge);
+    assert_eq!(s.save_entry(Entry { billable: false, ..flat(5, 900) }).unwrap().flat_cents, None);
+    let r = s.report(&Filter::default()).unwrap();
+    assert_eq!(r.total.amount_cents, 25_000 + 8500 + 4250);
+    assert_eq!(s.summary().unwrap().unbilled_cents, r.total.amount_cents);
+    let text = csv(&r);
+    assert!(text.contains(",10.00,,250.00,Unbilled,") && text.contains(",Flat\r\n") && text.contains(",Hourly\r\n"));
+    // through a backup and back
+    let o = s.backup(&set, "manual").unwrap();
+    let want = s.entries().unwrap();
+    s.delete_entry(&e.id).unwrap();
+    s.restore(&set, &d.path().join("backups").join(&o.file)).unwrap();
+    assert_eq!(s.entries().unwrap(), want);
+    // and from the timer
+    s.timer_start(Job { flat_cents: Some(40_000), ..job(&p, "Measure", 0, true) }, T0, T0).unwrap();
+    s.timer_edit(Job { flat_cents: Some(45_000), ..job(&p, "Measure", 0, true) }).unwrap();
+    s.timer_pause(T0 + MIN).unwrap();
+    s.timer_resume(T0 + MIN).unwrap();
+    assert_eq!(s.timer_stop(T0 + 3 * MIN).unwrap().amount_cents, 45_000);
+}
+
+#[test]
+fn version_1_backup_restores_into_this_version() {
     let (d, mut s, set, _) = setup();
     let old = d.path().join("BillableFlow-2026-12-22-100000-manual.bfbackup");
     fs::copy("tests/records-v1.db", &old).unwrap();
@@ -423,7 +483,7 @@ fn timer_carries_revision_and_can_start_earlier() {
 
 #[test]
 fn knows_cad_programs() {
-    for (exe, name) in [("acad.exe", "AutoCAD"), ("ACADLT.EXE", "AutoCAD LT"), ("Chief Architect Premier X16.exe", "Chief Architect"), ("Revit.exe", "Revit")] {
+    for (exe, name) in [("acad.exe", "AutoCAD"), ("ACADLT.EXE", "AutoCAD LT"), ("Chief Architect Premier X16.exe", "Chief Architect"), ("Revit.exe", "Revit"), ("DraftSight.exe", "DraftSight")] {
         assert_eq!(cad_name(exe, &[]).as_deref(), Some(name));
     }
     assert_eq!(cad_name("notepad.exe", &[]), None);
@@ -434,7 +494,7 @@ fn knows_cad_programs() {
 fn reminds_after_two_minutes_of_cad_without_a_timer() {
     let mut w = Watch::default();
     let step = 15_000;
-    let mut run = |w: &mut Watch, from: i64, n: i64, using: bool, timing: bool| (0..n).find_map(|i| w.tick(from + i * step, using.then_some("AutoCAD"), timing));
+    let run = |w: &mut Watch, from: i64, n: i64, using: bool, timing: bool| (0..n).find_map(|i| w.tick(from + i * step, using.then_some("AutoCAD"), timing));
     assert!(run(&mut w, T0, 8, true, false).is_none(), "not before two minutes");
     let r = run(&mut w, T0 + 8 * step, 2, true, false).unwrap();
     assert_eq!((r.program.as_str(), r.since), ("AutoCAD", T0));
@@ -444,6 +504,23 @@ fn reminds_after_two_minutes_of_cad_without_a_timer() {
     w.snooze(t + 30 * MIN);
     assert!(run(&mut w, t, 119, true, false).is_none());
     assert!(run(&mut w, t + 120 * step, 3, true, false).is_some());
+    // using the timer ends "Ask in 30 minutes", but not "Do not ask again today"
+    let t = t + 200 * step;
+    w.snooze(t + 30 * MIN);
+    assert_eq!(w.status(t).quiet_until, Some(t + 30 * MIN));
+    run(&mut w, t, 2, true, true);
+    assert_eq!(w.status(t).quiet_until, None);
+    assert!(run(&mut w, t + 2 * step, 10, true, false).is_some());
+    let t = t + 20 * step;
+    w.quiet(t + 300 * MIN);
+    run(&mut w, t, 2, true, true);
+    assert!(run(&mut w, t + 2 * step, 500, true, false).is_none());
+    assert_eq!(w.status(t).seen.unwrap().0, "AutoCAD");
+    w.wake();
+    assert!(run(&mut w, t + 502 * step, 2, true, false).is_some());
+    // left unanswered over a break, it asks again with the new start time
+    let back = t + 504 * step + 60 * MIN;
+    assert_eq!(run(&mut w, back, 20, true, false).unwrap().since, back);
     // never while timing, and time before the timer stopped is not offered again
     let mut w = Watch::default();
     assert!(run(&mut w, T0, 100, true, true).is_none());

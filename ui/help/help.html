@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>BillableFlow help</title><link rel="stylesheet" href="help.css"></head><body><main>
 <h1>BillableFlow help</h1>
 <p>BillableFlow records the time you spend on each project, what it is worth, and whether it has been billed.</p>
-<nav><a href="#start">Getting started</a><a href="#timer">Timing your work</a><a href="#reminder">The timer reminder</a><a href="#types">Work types</a><a href="#revisions">Revisions</a><a href="#add">Adding time by hand</a><a href="#change">Fixing or deleting an entry</a><a href="#rates">Projects and rates</a><a href="#reports">Reports and billing</a><a href="#backups">Backups</a><a href="#restore">Restoring a backup</a><a href="#updates">Installing an update</a><a href="#problems">If something goes wrong</a></nav>
+<nav><a href="#start">Getting started</a><a href="#timer">Timing your work</a><a href="#reminder">The timer reminder</a><a href="#small">Keeping the timer on top</a><a href="#types">Work types</a><a href="#revisions">Revisions</a><a href="#flat">Flat prices and work with no charge</a><a href="#add">Adding time by hand</a><a href="#change">Fixing or deleting an entry</a><a href="#rates">Projects and rates</a><a href="#reports">Reports and billing</a><a href="#backups">Backups</a><a href="#restore">Restoring a backup</a><a href="#updates">Installing an update</a><a href="#problems">If something goes wrong</a></nav>
 <figure><img src="log.png" alt="The Time log, with entries on the left and the timer on the right"><figcaption>The Time log. The timer is always on the right. The names and amounts are examples.</figcaption></figure>
 
 <h2 id="start">Getting started</h2>
@@ -22,9 +22,16 @@
 <h2 id="reminder">The timer reminder</h2>
 <figure><img src="reminder.png" alt="The reminder window, with a project list and buttons to start the timer" style="max-width:380px"><figcaption>The reminder opens in the corner of the screen.</figcaption></figure>
 <p>If you draw for about two minutes with no timer on, a small window asks whether to start it. Check the project, then choose:</p>
-<ul><li><b>Start, counting from</b> the time shown, to include the drawing you already did.</li><li><b>Start from now</b>, to leave that time out.</li><li><b>Not now</b>, to be asked again in half an hour if you are still drawing.</li><li><b>Do not ask again today</b>.</li></ul>
+<ul><li><b>Start, counting from</b> the time shown, to include the drawing you already did.</li><li><b>Start from now</b>, to leave that time out.</li><li><b>Ask in 30 minutes</b>, to be asked again then if you are still drawing. Starting the timer ends the wait early.</li><li><b>Do not ask again today</b>, for no more reminders until tomorrow.</li></ul>
+<p>The window asks once and stays until you answer. After you start and stop the timer, it asks again the next time you draw for two minutes without it.</p>
 <p>It also appears when the timer is paused. It only counts time when CAD is the program in front and you are using the mouse or keyboard.</p>
 <p>The reminder works while BillableFlow is open or minimized. In <b>Settings</b>, you can have BillableFlow open by itself when you sign in to Windows, turn the reminder off, or add your CAD program if it is not recognized.</p>
+
+<h2 id="small">Keeping the timer on top</h2>
+<figure><img src="small.png" alt="The small timer, with the clock, the project and a Start button" style="max-width:300px"><figcaption>The small timer stays above your drawing.</figcaption></figure>
+<p>Under the clock, check <b>Keep a small timer on top</b>. A small timer opens and stays above CAD and your other programs, even when BillableFlow is minimized. You can start, pause, and stop and save from it.</p>
+<p>Drag it by its title bar to any place you like. It opens there next time. To put it away, close it or clear the check box. The time keeps counting.</p>
+<p><b>Start</b> carries on with the work, type and revision from that project's latest entry. To change them, open BillableFlow.</p>
 
 <h2 id="types">Work types</h2>
 <p>A work type says what kind of work it was, such as drafting, redlines or rush. Choose it on the right before you start, or when you add or edit an entry.</p>
@@ -36,6 +43,13 @@
 <p>Use <b>Revision</b> to mark time as <b>Original</b>, <b>Rev 1</b>, <b>Rev 2</b> and so on. The next number is always in the list. For a revision, you can also enter who asked for it.</p>
 <p>When you pick a project, the work type, revision and name carry over from its latest entry, so check them when a new round of changes starts.</p>
 <p>To show a client what each round cost, open <b>Reports</b>, choose the client and project, and look under <b>By revision</b>.</p>
+
+<h2 id="flat">Flat prices and work with no charge</h2>
+<p>Under <b>Billing</b>, choose how to charge for each entry or for the job on the timer:</p>
+<ul><li><b>Hourly</b> uses the time and the rate.</li><li><b>Flat price</b> charges one amount for the entry, however long it takes. Your time is still recorded. The next entry goes back to hourly, so a price is never repeated by accident.</li><li><b>Non-billable</b> has no charge.</li></ul>
+<p>If one flat price covers several days, enter it on one entry and mark the others as right with no charge.</p>
+<h3>"No charge?"</h3>
+<p>Work with no charge is saved as usual, but the Time log shows <b>No charge?</b> next to it so it is not forgotten. The link at the bottom of the log shows only those entries. If it should be free, open the entry and check <b>This is right. Do not flag it</b>. If not, choose <b>Hourly</b> or <b>Flat price</b>. These notes do not print on reports.</p>
 
 <h2 id="add">Adding time by hand</h2>
 <p>Choose <b>Add time</b> at the top. You can type an hour and a half as <b>1:30</b>, <b>1.5</b> or <b>90m</b>. A plain number means hours. The amount appears before you save.</p>
@@ -68,7 +82,7 @@
 
 <h2 id="updates">Installing an update</h2>
 <figure><img src="settings.png" alt="The Settings tab, with updates at the top and work types below"><figcaption>Settings. Updates are at the top.</figcaption></figure>
-<p>An update is a file named like <b>BillableFlow-Setup-1.2.0.exe</b>. Only install one from the person who set up BillableFlow for you.</p>
+<p>An update is a file named like <b>BillableFlow-Setup-1.3.0.exe</b>. Only install one from the person who set up BillableFlow for you.</p>
 <ol><li>Open <b>Settings</b> and choose <b>Install an update file</b>, then pick the file.</li><li>Choose <b>Install</b>. BillableFlow backs up your records and closes.</li><li>Follow the setup window, then choose <b>Finish</b> to open the new version.</li></ol>
 <p>If you save updates in the <b>update folder</b> shown in Settings, BillableFlow notices them and puts a red dot on the Settings tab.</p>
 
@@ -76,7 +90,7 @@
 <h3>Windows says it protected your PC</h3>
 <p>Windows shows this for programs it does not recognize. If the file came from the person who set up BillableFlow for you, choose <b>More info</b>, then <b>Run anyway</b>.</p>
 <h3>The reminder does not appear</h3>
-<p>Check that BillableFlow is open or minimized and that the reminder is on in <b>Settings</b>. If your CAD program is not recognized, open it, then use <b>Add a program that is open now</b>.</p>
+<p>Check that BillableFlow is open or minimized. Closing it with the X also stops the reminder. Then look under <b>Timer reminder</b> in <b>Settings</b>: it says when your CAD program was last seen and whether you asked for quiet. Choose <b>Ask me as usual</b> to end the quiet time. If your CAD program is not recognized, open it, then use <b>Add a program that is open now</b>.</p>
 <h3>"The records could not be opened"</h3>
 <p>Nothing has been erased. Choose the newest backup in the list. The file that would not open is kept, in case it is needed.</p>
 <h3>"That did not work"</h3>

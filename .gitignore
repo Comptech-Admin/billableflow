@@ -10,3 +10,4 @@ app/gen/schemas/windows-schema.json
 *.db-*
 !core/tests/original-export.csv
 !core/tests/records-v1.db
+!core/tests/records-v2.db

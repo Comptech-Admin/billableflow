@@ -58,8 +58,20 @@ pub struct Watch {
     since: Option<i64>,
     last_used: i64,
     used_ms: i64,
-    quiet_until: i64,
     asked: bool,
+    /// "Ask in 30 minutes". Using the timer ends this early.
+    later: i64,
+    /// "Do not ask again today". Only she ends this early.
+    today: i64,
+    /// The CAD program last seen in use, and when.
+    seen: Option<(String, i64)>,
+}
+
+/// What Settings shows, so she can tell why no reminder is coming.
+#[derive(Debug, PartialEq, Serialize)]
+pub struct Status {
+    pub quiet_until: Option<i64>,
+    pub seen: Option<(String, i64)>,
 }
 
 impl Watch {
@@ -69,8 +81,11 @@ impl Watch {
     }
 
     pub fn tick_after(&mut self, now: i64, using: Option<&str>, timing: bool, after: i64) -> Option<Reminder> {
+        if let Some(program) = using {
+            self.seen = Some((program.into(), now));
+        }
         if timing {
-            *self = Watch { quiet_until: self.quiet_until, ..Default::default() };
+            *self = Watch { today: self.today, seen: self.seen.take(), ..Default::default() };
             return None;
         }
         if self.since.is_some() && now - self.last_used > BREAK_MS {
@@ -86,16 +101,32 @@ impl Watch {
             self.since = Some(now);
         }
         self.last_used = now;
-        if self.asked || self.used_ms < after || now < self.quiet_until {
+        if self.asked || self.used_ms < after || now < self.later.max(self.today) {
             return None;
         }
         self.asked = true;
         self.since.map(|since| Reminder { program: program.into(), since })
     }
 
-    /// "Not now": stay quiet until then, and ask again if she is still drawing.
+    /// Stay quiet until then, and ask again if she is still drawing.
     pub fn snooze(&mut self, until: i64) {
-        self.quiet_until = until;
+        self.later = until;
         self.asked = false;
+    }
+
+    /// Stay quiet until then, even if she uses the timer in between.
+    pub fn quiet(&mut self, until: i64) {
+        self.today = until;
+        self.asked = false;
+    }
+
+    /// Forget both, and ask as usual.
+    pub fn wake(&mut self) {
+        self.later = 0;
+        self.today = 0;
+    }
+
+    pub fn status(&self, now: i64) -> Status {
+        Status { quiet_until: Some(self.later.max(self.today)).filter(|t| *t > now), seen: self.seen.clone() }
     }
 }

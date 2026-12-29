@@ -29,6 +29,12 @@ pub struct Settings {
     /// Programs she added to the known CAD programs, by file name.
     #[serde(default)]
     pub cad_programs: Vec<String>,
+    /// Keep the small timer window open above other programs.
+    #[serde(default)]
+    pub small_timer: bool,
+    /// Where she put it, in screen pixels.
+    #[serde(default)]
+    pub small_timer_at: Option<(i32, i32)>,
     #[serde(default)]
     pub last_backup: Option<Outcome>,
 }
@@ -77,11 +83,17 @@ pub struct Found {
 }
 
 fn summary(c: &Connection) -> Result<Summary> {
+    // A backup from before version 3 has no flat prices.
+    let version: i64 = c.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+    let hourly = "(minutes*rate_cents+30)/60";
+    let amount = if version < 3 { hourly.to_string() } else { format!("COALESCE(flat_cents, {hourly})") };
     let projects = c.query_row("SELECT COUNT(*) FROM projects", [], |r| r.get(0))?;
     Ok(c.query_row(
-        "SELECT COUNT(*), COALESCE(SUM(minutes),0), MIN(date), MAX(date),
-         COALESCE(SUM(CASE WHEN billable AND billed_at IS NULL THEN (minutes*rate_cents+30)/60 END),0)
-         FROM entries WHERE deleted_at IS NULL",
+        &format!(
+            "SELECT COUNT(*), COALESCE(SUM(minutes),0), MIN(date), MAX(date),
+             COALESCE(SUM(CASE WHEN billable AND billed_at IS NULL THEN {amount} END),0)
+             FROM entries WHERE deleted_at IS NULL"
+        ),
         [],
         |r| {
             Ok(Summary { projects, entries: r.get(0)?, minutes: r.get(1)?, first: r.get(2)?, last: r.get(3)?, unbilled_cents: r.get(4)? })

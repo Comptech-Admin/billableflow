@@ -5,7 +5,7 @@ mod cad;
 use billableflow_core::backup::{self, Found, Outcome, Settings, Summary};
 use billableflow_core::import::Plan;
 use billableflow_core::report::{csv, Filter, Report};
-use billableflow_core::cad::{cad_name, Reminder, Watch, REMIND_AFTER_MS};
+use billableflow_core::cad::{cad_name, Reminder, Status, Watch, REMIND_AFTER_MS};
 use billableflow_core::store::{Change, Entry, Project, Store, WorkType};
 use billableflow_core::timer::{Job, Timer};
 use billableflow_core::update::{self, Update};
@@ -13,7 +13,7 @@ use chrono::{Duration, Local};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
-use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, Monitor, PhysicalPosition, State, WebviewWindow, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_dialog::DialogExt;
 
 type Res<T> = Result<T, String>;
@@ -27,6 +27,8 @@ struct Inner {
     backup_error: Option<String>,
     watch: Watch,
     reminder: Option<Reminder>,
+    /// The small timer was moved, and its new place is not saved yet.
+    moved: bool,
 }
 struct App(Mutex<Inner>);
 
@@ -37,6 +39,10 @@ impl App {
 }
 
 impl Inner {
+    fn save_settings(&mut self) -> Res<()> {
+        self.moved = false;
+        self.settings.save(&self.settings_file).map_err(text)
+    }
     fn store(&mut self) -> Res<&mut Store> {
         self.store.as_mut().map_err(|e| e.clone())
     }
@@ -48,7 +54,7 @@ impl Inner {
         self.backup_error = done.as_ref().err().cloned();
         let o = done?;
         self.settings.last_backup = Some(o.clone());
-        self.settings.save(&self.settings_file).map_err(text)?;
+        self.save_settings()?;
         Ok(o)
     }
     /// True when there are changes that are not in a good backup yet.
@@ -99,6 +105,9 @@ fn load(app: State<App>) -> Res<Everything> {
 fn timer(app: State<App>) -> Res<Option<Timer>> {
     app.get().store()?.timer(now()).map_err(text)
 }
+/// How long "Ask in 30 minutes" lasts.
+const LATER_MS: i64 = 30 * 60 * 1000;
+
 /// `from` is set when she chose to count time already worked.
 #[tauri::command(async)]
 fn timer_start(app: AppHandle, state: State<App>, job: Job, from: Option<i64>) -> Res<()> {
@@ -112,10 +121,16 @@ fn timer_edit(app: State<App>, job: Job) -> Res<()> {
     app.get().store()?.timer_edit(job).map_err(text)
 }
 #[tauri::command]
-fn timer_action(app: State<App>, action: String) -> Res<Option<Entry>> {
-    let mut a = app.get();
+fn timer_action(window: WebviewWindow, app: State<App>, action: String) -> Res<Option<Entry>> {
+    let done = act(&mut app.get(), &action)?;
+    if window.label() != "main" {
+        let _ = window.emit_to("main", "changed", ());
+    }
+    Ok(done)
+}
+fn act(a: &mut Inner, action: &str) -> Res<Option<Entry>> {
     let s = a.store()?;
-    match action.as_str() {
+    match action {
         "pause" => s.timer_pause(now()).map(|_| None),
         "resume" => s.timer_resume(now()).map(|_| None),
         "stop" => s.timer_stop(now()).map(Some),
@@ -225,8 +240,7 @@ fn set_setting(app: State<App>, key: String, value: Option<String>) -> Res<()> {
         "name" => s.report_name = value.unwrap_or_default().trim().into(),
         _ => return Err("Unknown setting".into()),
     }
-    let Inner { settings, settings_file, .. } = &*a;
-    settings.save(settings_file).map_err(text)
+    a.save_settings()
 }
 #[tauri::command(async)]
 fn open_programs(app: State<App>) -> Vec<String> {
@@ -236,6 +250,14 @@ fn open_programs(app: State<App>) -> Vec<String> {
 #[tauri::command]
 fn reminder(app: State<App>) -> Option<Reminder> {
     app.get().reminder.clone()
+}
+#[tauri::command]
+fn reminder_status(app: State<App>) -> Status {
+    app.get().watch.status(now())
+}
+#[tauri::command]
+fn reminder_wake(app: State<App>) {
+    app.get().watch.wake();
 }
 /// "later" is half an hour, "today" is until midnight, "resume" restarts a paused timer.
 #[tauri::command(async)]
@@ -247,16 +269,20 @@ fn reminder_answer(app: AppHandle, state: State<App>, answer: String) -> Res<()>
             "resume" => a.store()?.timer_resume(now()).map_err(text)?,
             "today" => {
                 let next = (t.date_naive() + Duration::days(1)).and_time(chrono::NaiveTime::MIN).and_local_timezone(Local);
-                a.watch.snooze(next.earliest().unwrap_or(t + Duration::hours(12)).timestamp_millis());
+                a.watch.quiet(next.earliest().unwrap_or(t + Duration::hours(12)).timestamp_millis());
             }
-            _ => a.watch.snooze(now() + 30 * 60 * 1000),
+            _ => a.watch.snooze(now() + LATER_MS),
         }
     }
     close_reminder(&app);
     Ok(())
 }
+/// `describe` puts the cursor in the Work box, which must be filled in before saving.
 #[tauri::command(async)]
-fn show_main(app: AppHandle) {
+fn show_main(app: AppHandle, describe: Option<bool>) {
+    if describe == Some(true) {
+        let _ = app.emit_to("main", "describe", ());
+    }
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.unminimize();
         let _ = w.set_focus();
@@ -266,7 +292,7 @@ fn show_main(app: AppHandle) {
 fn close_reminder(app: &AppHandle) {
     app.state::<App>().get().reminder = None;
     if let Some(w) = app.get_webview_window("reminder") {
-        let _ = w.close();
+        let _ = w.destroy();
     }
     let _ = app.emit_to("main", "changed", ());
 }
@@ -275,7 +301,7 @@ fn close_reminder(app: &AppHandle) {
 /// command she is typing in CAD is not interrupted.
 fn open_reminder(app: &AppHandle) -> tauri::Result<()> {
     if app.get_webview_window("reminder").is_some() {
-        return Ok(());
+        return app.emit_to("reminder", "changed", ()); // left unanswered: show the new start time
     }
     let (width, height) = (380.0, 300.0);
     let mut b = WebviewWindowBuilder::new(app, "reminder", WebviewUrl::App("reminder.html".into()))
@@ -292,7 +318,66 @@ fn open_reminder(app: &AppHandle) -> tauri::Result<()> {
         let bottom = (area.position.y as f64 + area.size.height as f64) / scale;
         b = b.position(right - width - 16.0, bottom - height - 16.0);
     }
-    b.build().map(|_| ())
+    let w = b.build()?;
+    // On a second screen, open on the one she is working on.
+    let at = app.cursor_position().and_then(|p| app.monitor_from_point(p.x, p.y));
+    if let Ok(Some(m)) = at {
+        if app.primary_monitor()?.is_none_or(|p| p.position() != m.position()) {
+            w.set_position(corner(&m, width, height, false))?;
+        }
+    }
+    Ok(())
+}
+
+/// The bottom or top right of a screen, clear of the taskbar.
+fn corner(m: &Monitor, width: f64, height: f64, top: bool) -> PhysicalPosition<i32> {
+    let (area, scale) = (m.work_area(), m.scale_factor());
+    let gap = 16.0 * scale;
+    let x = (area.position.x as f64 + area.size.width as f64) - width * scale - gap;
+    let y = if top { area.position.y as f64 + gap } else { (area.position.y as f64 + area.size.height as f64) - height * scale - gap };
+    PhysicalPosition::new(x as i32, y as i32)
+}
+
+/// Opens or closes the small timer that stays above other programs.
+fn show_small_timer(app: &AppHandle, on: bool) -> tauri::Result<()> {
+    if let Some(w) = app.get_webview_window("small") {
+        return if on { Ok(()) } else { w.destroy() };
+    }
+    if !on {
+        return Ok(());
+    }
+    let (width, height) = (300.0, 132.0);
+    let w = WebviewWindowBuilder::new(app, "small", WebviewUrl::App("small.html".into()))
+        .title("BillableFlow timer")
+        .inner_size(width, height)
+        .resizable(false)
+        .maximizable(false)
+        .minimizable(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .visible(false)
+        .build()?;
+    color_title_bar(&w);
+    // Back where she left it, unless that screen is gone.
+    let left = app.state::<App>().get().settings.small_timer_at;
+    let left = left.filter(|(x, y)| matches!(app.monitor_from_point(*x as f64 + 40.0, *y as f64 + 10.0), Ok(Some(_))));
+    let at = match left {
+        Some((x, y)) => Some(PhysicalPosition::new(x, y)),
+        None => app.primary_monitor()?.map(|m| corner(&m, width + 16.0, height, true)),
+    };
+    if let Some(at) = at {
+        w.set_position(at)?;
+    }
+    w.show()
+}
+#[tauri::command(async)]
+fn small_timer(app: AppHandle, state: State<App>, on: bool) -> Res<()> {
+    {
+        let mut a = state.get();
+        a.settings.small_timer = on;
+        a.save_settings()?;
+    }
+    show_small_timer(&app, on).map_err(text)
 }
 
 /// Looks at what she is doing, and says whether to open or close the reminder.
@@ -409,7 +494,7 @@ fn open(app: &AppHandle) -> Result<Inner, Box<dyn std::error::Error>> {
     }
     let records = dir.join("records.db");
     let store = Store::open(Path::new(&records)).map_err(text);
-    Ok(Inner { store, records, settings, settings_file, backup_error: None, watch: Watch::default(), reminder: None })
+    Ok(Inner { store, records, settings, settings_file, backup_error: None, watch: Watch::default(), reminder: None, moved: false })
 }
 
 fn main() {
@@ -423,7 +508,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             load, timer, timer_start, timer_edit, timer_action, save_project, save_work_types,
-            open_programs, reminder, reminder_answer, show_main, save_entry, delete_entry, undelete_entry,
+            open_programs, reminder, reminder_answer, reminder_status, reminder_wake, small_timer, show_main, save_entry, delete_entry, undelete_entry,
             set_billed, history, report, save_csv, print, backup_state, backups, backup_now, preview, restore,
             set_setting, find_update, check_update, install_update, import_html, pick
         ])
@@ -436,6 +521,9 @@ fn main() {
             color_title_bar(&w);
             if std::env::args().any(|a| a == "--minimized") {
                 let _ = w.minimize();
+            }
+            if app.state::<App>().get().settings.small_timer {
+                let _ = show_small_timer(app.handle(), true);
             }
             // Runs apart from the window, so a hidden or minimized window cannot slow it.
             let handle = app.handle().clone();
@@ -454,10 +542,15 @@ fn main() {
                             last_try = Some(t);
                             let _ = a.backup("auto");
                         }
+                        if a.moved {
+                            let _ = a.save_settings();
+                        }
                         look(&mut a)
                     };
                     if open {
-                        let _ = open_reminder(&handle);
+                        if open_reminder(&handle).is_err() {
+                            handle.state::<App>().get().watch.snooze(0); // try again
+                        }
                     } else if close {
                         close_reminder(&handle);
                     }
@@ -467,6 +560,34 @@ fn main() {
             Ok(())
         })
         .on_window_event(|w, event| {
+            match (w.label(), event) {
+                ("main", _) => {}
+                // Closed from the keyboard, without an answer.
+                ("reminder", WindowEvent::CloseRequested { .. }) => {
+                    let app = w.state::<App>();
+                    let mut a = app.get();
+                    a.reminder = None;
+                    a.watch.snooze(now() + LATER_MS);
+                }
+                ("small", WindowEvent::CloseRequested { .. }) => {
+                    let app = w.state::<App>();
+                    let mut a = app.get();
+                    a.settings.small_timer = false;
+                    let _ = a.save_settings();
+                    drop(a);
+                    let _ = w.emit_to("main", "changed", ());
+                }
+                ("small", WindowEvent::Moved(p)) => {
+                    let app = w.state::<App>();
+                    let mut a = app.get();
+                    let at = Some((p.x, p.y));
+                    if w.is_visible().unwrap_or(false) && a.settings.small_timer_at != at {
+                        a.settings.small_timer_at = at;
+                        a.moved = true;
+                    }
+                }
+                _ => {}
+            }
             if w.label() != "main" {
                 return;
             }
@@ -478,6 +599,9 @@ fn main() {
                 let mut a = app.get();
                 if let Ok(s) = a.store() {
                     let _ = s.timer_heartbeat(now());
+                }
+                if a.moved {
+                    let _ = a.save_settings();
                 }
                 if a.stale() {
                     let _ = a.backup("auto");
