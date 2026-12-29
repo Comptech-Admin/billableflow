@@ -32,6 +32,9 @@ pub struct Settings {
     /// Keep the small timer window open above other programs.
     #[serde(default)]
     pub small_timer: bool,
+    /// Let other windows cover it.
+    #[serde(default)]
+    pub small_timer_under: bool,
     /// Where she put it, in screen pixels.
     #[serde(default)]
     pub small_timer_at: Option<(i32, i32)>,

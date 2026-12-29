@@ -12,7 +12,7 @@ BillableFlow is a Windows 11 program that keeps track of your drawing time and w
 
 - **Times your work** by client and project. It keeps the right time even if the window is minimized.
 - **Reminds you to start the timer.** If you draw for about two minutes with the timer off, a small window asks whether to start it. It knows DraftSight, AutoCAD, Revit, SketchUp and other common CAD programs.
-- **Keeps a small timer on top** of your drawing, if you want one. *(New in 1.2)*
+- **Shows a small timer** that stays on top of your drawing, or lets other windows cover it. *(New in 1.2)*
 - **Tracks revisions,** including who asked for the change, so you can show a client what each round cost.
 - **Charges your way:** by the hour, with different rates for projects and kinds of work, or a flat price. *(Flat prices are new in 1.2)*
 - **Points out work with no charge,** so nothing is given away by accident. *(New in 1.2)*
@@ -25,7 +25,7 @@ BillableFlow is a Windows 11 program that keeps track of your drawing time and w
 
 ## Install it
 
-You need a Windows 11 PC and the setup file, named like `BillableFlow-Setup-1.2.1.exe`. The setup file is not on this page. Ask the person who shared BillableFlow with you for the latest one.
+You need a Windows 11 PC and the setup file, named like `BillableFlow-Setup-1.2.2.exe`. The setup file is not on this page. Ask the person who shared BillableFlow with you for the latest one.
 
 1. If the file came as a .zip, right-click it and choose **Extract All**.
 2. Double-click the setup file.

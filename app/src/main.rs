@@ -338,7 +338,7 @@ fn corner(m: &Monitor, width: f64, height: f64, top: bool) -> PhysicalPosition<i
     PhysicalPosition::new(x as i32, y as i32)
 }
 
-/// Opens or closes the small timer that stays above other programs.
+/// Opens or closes the small timer. It stays above other programs unless she lets them cover it.
 fn show_small_timer(app: &AppHandle, on: bool) -> tauri::Result<()> {
     if let Some(w) = app.get_webview_window("small") {
         return if on { Ok(()) } else { w.destroy() };
@@ -346,15 +346,16 @@ fn show_small_timer(app: &AppHandle, on: bool) -> tauri::Result<()> {
     if !on {
         return Ok(());
     }
+    let under = app.state::<App>().get().settings.small_timer_under;
     let (width, height) = (300.0, 132.0);
     let w = WebviewWindowBuilder::new(app, "small", WebviewUrl::App("small.html".into()))
         .title("BillableFlow timer")
         .inner_size(width, height)
         .resizable(false)
         .maximizable(false)
-        .minimizable(false)
-        .always_on_top(true)
-        .skip_taskbar(true)
+        .minimizable(under)
+        .always_on_top(!under)
+        .skip_taskbar(!under)
         .visible(false)
         .build()?;
     color_title_bar(&w);
@@ -369,6 +370,19 @@ fn show_small_timer(app: &AppHandle, on: bool) -> tauri::Result<()> {
         w.set_position(at)?;
     }
     w.show()
+}
+/// When other windows can cover it, it gets a taskbar button so she can find it again.
+#[tauri::command(async)]
+fn small_timer_on_top(app: AppHandle, state: State<App>, on: bool) -> Res<()> {
+    {
+        let mut a = state.get();
+        a.settings.small_timer_under = !on;
+        a.save_settings()?;
+    }
+    if let Some(w) = app.get_webview_window("small") {
+        w.set_always_on_top(on).and_then(|_| w.set_skip_taskbar(on)).and_then(|_| w.set_minimizable(!on)).map_err(text)?;
+    }
+    Ok(())
 }
 #[tauri::command(async)]
 fn small_timer(app: AppHandle, state: State<App>, on: bool) -> Res<()> {
@@ -508,7 +522,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             load, timer, timer_start, timer_edit, timer_action, save_project, save_work_types,
-            open_programs, reminder, reminder_answer, reminder_status, reminder_wake, small_timer, show_main, save_entry, delete_entry, undelete_entry,
+            open_programs, reminder, reminder_answer, reminder_status, reminder_wake, small_timer, small_timer_on_top, show_main, save_entry, delete_entry, undelete_entry,
             set_billed, history, report, save_csv, print, backup_state, backups, backup_now, preview, restore,
             set_setting, find_update, check_update, install_update, import_html, pick
         ])
@@ -581,7 +595,9 @@ fn main() {
                     let app = w.state::<App>();
                     let mut a = app.get();
                     let at = Some((p.x, p.y));
-                    if w.is_visible().unwrap_or(false) && a.settings.small_timer_at != at {
+                    // Windows parks a minimized window far off the screen.
+                    let shown = w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(false) && p.x > -30_000;
+                    if shown && a.settings.small_timer_at != at {
                         a.settings.small_timer_at = at;
                         a.moved = true;
                     }
