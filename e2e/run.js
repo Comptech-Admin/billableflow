@@ -2,7 +2,11 @@
 const { spawn, execSync } = require('child_process'); const fs = require('fs');
 const DATA = '/tmp/bf-e2e', APP = process.argv[2] || 'target/debug/billableflow', SHOTS = '/tmp/w/shots';
 fs.rmSync(DATA, { recursive: true, force: true }); fs.mkdirSync(DATA); fs.mkdirSync(SHOTS, { recursive: true });
-const env = { ...process.env, BILLABLEFLOW_DATA: DATA, TZ: 'America/Chicago' };
+// A stand-in update page, with a key made for this run
+const crypto = require('crypto'), pair = crypto.generateKeyPairSync('ed25519'), testKey = pair.publicKey.export({ type: 'spki', format: 'der' }).subarray(-32).toString('hex');
+const web = {}; require('http').createServer((q, r) => { web.hits = (web.hits || 0) + 1; const b = web[q.url]; r.writeHead(b ? 200 : 404); r.end(b); }).listen(4599);
+const offer = (version, file, notes) => { const o = { version, url: 'http://127.0.0.1:4599/setup', size: file.length, sha256: crypto.createHash('sha256').update(file).digest('hex'), notes }; o.signature = crypto.sign(null, Buffer.from(['BillableFlow update', o.version, o.url, o.size, o.sha256, o.notes].join('\n')), pair.privateKey).toString('hex'); web['/latest.json'] = JSON.stringify(o); web['/setup'] = file; };
+const env = { ...process.env, BILLABLEFLOW_DATA: DATA, TZ: 'America/Chicago', BILLABLEFLOW_UPDATE_PAGE: 'http://127.0.0.1:4599/latest.json', BILLABLEFLOW_UPDATE_KEY: testKey, NO_PROXY: '127.0.0.1', no_proxy: '127.0.0.1' };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let id, driver; const base = 'http://127.0.0.1:4444';
 const wd = async (m, p, b) => { const r = await fetch(base + p, { method: m, body: b && JSON.stringify(b) }); const j = await r.json(); if (j.value?.error) throw new Error(j.value.message); return j.value; };
@@ -50,7 +54,7 @@ const dlgClosed = () => until(() => js("return !document.getElementById('dialog'
   await set('#search', 'bayview'); ok('search', /^3 entries/.test(await text('#foot')), await text('#foot')); await set('#search', '');
   // work types and revisions
   await click('[data-tab=settings]'); await js("const r=[...document.querySelectorAll('.type')].find(x=>x.children[0].value==='Redlines'); r.children[1].value='95'"); await click('[data-do=add-type]'); await js("document.querySelector('.type:last-child').children[0].value='Plotting'"); await click('[data-do=save-types]'); await sleep(300);
-  const types = sql('select name,rate_cents from work_types'); ok('types saved', types.includes("('Redlines', 9500)") && types.includes('Plotting'), types); await js("document.getElementById('toast').hidden=true"); await shot('17-types');
+  const types = sql('select name,rate_cents from work_types'); ok('types saved', types.includes("('Redlines', 9500)") && types.includes('Plotting'), types); await js("document.getElementById('toast').hidden=true;document.getElementById('online-says').textContent='Last checked today, 9:00 AM.'"); await shot('17-types');
   const rateNow = () => js("return document.getElementById('t-rate').value"), job = "select work_type,revision,requested_by,rate_cents from entries where work='Move two piers'";
   await click('[data-tab=log]'); await set('#t-project', 'p-h'); await set('#t-type', 'Redlines'); ok('type fills its rate', await rateNow() === '95.00', await rateNow());
   await set('#t-type', 'Drafting'); ok('type without a rate uses the project rate', await rateNow() === '200.00', await rateNow());
@@ -104,6 +108,18 @@ const dlgClosed = () => until(() => js("return !document.getElementById('dialog'
   await click('[data-do=update-found]'); await shot('15-update'); await click('#dialog [data-b="0"]'); await js("invoke('check_update',{path:arguments[0]}).catch(e=>window.__u=e)", DATA + '/old.json'); await sleep(200); ok('wrong update file refused', /not a BillableFlow update/.test(await js('return window.__u')));
   await click('[data-tab=help]'); await sleep(500); ok('help opens', await js("return document.querySelector('iframe').contentDocument.body.innerText.length > 1500")); await shot('16-help');
   await click('[data-tab=reports]'); await sleep(300); ok('name on reports', /Gulf Drafting/.test(await js("return document.querySelector('.print-head').textContent"))); await click('[data-tab=backups]');
+  // updates found online
+  const setupFile = Buffer.concat([Buffer.from('MZ'), Buffer.from('BillableFlow Setup', 'utf16le')]), check = async () => { await click('[data-tab=settings]'); await click('[data-do=check-online]'); await sleep(700); return text('#page'); };
+  fs.rmSync(DATA + '/updates/BillableFlow-Setup-9.0.0.exe');
+  const got404 = await check(); ok('page missing is calm', /not available right now \(404\)/.test(got404) && await js("return document.getElementById('t-update').hidden"), got404);
+  offer('1.0.0', setupFile, 'Old.'); ok('older is not offered', /Last checked/.test(await check()) && await js("return document.getElementById('t-update').hidden"));
+  offer('9.5.0', setupFile, 'Faster reports.'); const right = web['/latest.json']; web['/latest.json'] = right.replace('9.5.0', '9.6.0'); ok('forged page refused', /could not be confirmed as genuine/.test(await check()) && await js("return document.getElementById('t-update').hidden"));
+  web['/latest.json'] = right; const page = await check(); ok('online update offered', /9\.5\.0 is ready/.test(page) && /9\.5\.0 is ready/.test(await text('#t-update')), page); await js("document.getElementById('toast').hidden=true"); await shot('30-online');
+  await click('#t-update [data-do=update-found]'); ok('says what is new', /Faster reports/.test(await text('#dialog'))); await shot('31-online-install');
+  const saves = () => fs.readdirSync(DATA + '/BillableFlow Backups').filter(f => /before-update/.test(f)).length, had = saves(), tmpFile = '/tmp/BillableFlow-Setup-9.5.0.exe'; fs.rmSync(tmpFile, { force: true });
+  web['/setup'] = Buffer.concat([setupFile.subarray(0, -1), Buffer.from('x')]); await click('#dialog .go'); await sleep(1200); ok('swapped download refused', /not the genuine file/.test(await text('#dialog .err')) && saves() === had && !fs.existsSync(tmpFile), await text('#dialog .err'));
+  web['/setup'] = setupFile; await click('#dialog .go'); await sleep(1500); ok('genuine download gets to setup, after a backup', /would not start the update/.test(await text('#dialog .err')) && saves() === had + 1 && fs.readFileSync(tmpFile).equals(setupFile), await text('#dialog .err')); await click('#dialog [data-b="0"]');
+  await click('#s-online'); await sleep(300); ok('can be turned off', JSON.parse(fs.readFileSync(DATA + '/settings.json')).online_off === true); await click('[data-tab=backups]');
   // folder goes away
   fs.renameSync(DATA + '/drive', DATA + '/gone'); fs.writeFileSync(DATA + '/drive', 'x'); await js('actions.backup()'); await sleep(900); ok('warns when second folder fails', /this PC only/.test(await text('#alert')), await text('#alert')); await shot('12-warning');
   ok('no script errors', !(await js('return window.__err')), await js('return window.__err'));
@@ -124,7 +140,7 @@ const dlgClosed = () => until(() => js("return !document.getElementById('dialog'
   x(MAIN); await asked(); await js("setTimeout(()=>document.getElementById('closing-close').click(),50)"); await sleep(2500); ok('close anyway closes', !alive()); ok('time kept', sql(ran) === '[(1,)]');
   await wd('DELETE', `/session/${id}`).catch(() => { }); await open(); ok('still timing after reopening', /running/.test(await text('#t-state')));
   await click('[data-do=pause]'); x(MAIN); await sleep(2500); ok('no question when paused', !alive()); await wd('DELETE', `/session/${id}`).catch(() => { }); await open(); await click('[data-do=resume]');
-  await js("document.getElementById('t-small').click()"); await sleep(900); await wd('DELETE', `/session/${id}`).catch(() => { }); await open(); await sleep(900); ok('small timer reopens', !!small()); ok('still coverable after restart', under() === true && !above()); await js("invoke('small_timer_on_top',{on:true})"); await sleep(500); ok('on top again', !under() && above()); await js("document.getElementById('t-small').click()"); await sleep(500); ok('timer kept through update', /^0:00:/.test(await text('#t-clock')) && /running/.test(await text('#t-state')), await text('#t-state')); await click('[data-do=discard]'); await click('#dialog .go'); await dlgClosed();
+  const hits = web.hits; await js("document.getElementById('t-small').click()"); await sleep(900); await wd('DELETE', `/session/${id}`).catch(() => { }); await open(); await sleep(900); ok('small timer reopens', !!small()); ok('off means no online check', web.hits === hits, web.hits - hits); ok('still coverable after restart', under() === true && !above()); await js("invoke('small_timer_on_top',{on:true})"); await sleep(500); ok('on top again', !under() && above()); await js("document.getElementById('t-small').click()"); await sleep(500); ok('timer kept through update', /^0:00:/.test(await text('#t-clock')) && /running/.test(await text('#t-state')), await text('#t-state')); await click('[data-do=discard]'); await click('#dialog .go'); await dlgClosed();
   // damaged file
   await close(); fs.writeFileSync(DATA + '/records.db', Buffer.alloc(9000, 7)); await open(); await until(() => text('#recover h1').then(Boolean), 'recovery'); await shot('13-recovery'); await click('#recover [data-i="0"]'); await click('#dialog .go'); await until(() => js("return !document.getElementById('app').hidden"), 'recovered'); ok('recovered', sql('select count(*) from entries') !== '[(0,)]' && fs.readdirSync(DATA).some(f => f.includes('.damaged-')));
   await close(); console.log(bad ? bad + ' FAILED' : 'ALL PASSED');

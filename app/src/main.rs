@@ -1,11 +1,13 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod cad;
+mod download;
 
 use billableflow_core::backup::{self, Found, Outcome, Settings, Summary};
 use billableflow_core::import::Plan;
 use billableflow_core::report::{csv, Filter, Report};
 use billableflow_core::cad::{cad_name, Reminder, Status, Watch, REMIND_AFTER_MS};
+use billableflow_core::online::Offer;
 use billableflow_core::store::{Change, Entry, Project, Store, WorkType};
 use billableflow_core::timer::{Job, Timer};
 use billableflow_core::update::{self, Update};
@@ -244,6 +246,7 @@ fn set_setting(app: State<App>, key: String, value: Option<String>) -> Res<()> {
         }
         "local" | "second" => return Err("Choose two different folders for the backups.".into()),
         "updates" => s.update_dir = path,
+        "online" => s.online_off = value.as_deref() == Some("off"),
         "reminder" => s.reminder_off = value.as_deref() == Some("off"),
         "add-cad" => {
             if let Some(v) = value.filter(|v| !s.cad_programs.contains(v)) {
@@ -453,22 +456,46 @@ fn check_update(path: PathBuf) -> Res<Update> {
 #[tauri::command(async)]
 fn install_update(app: AppHandle, state: State<App>, path: PathBuf) -> Res<()> {
     let u = update::check(&path, VERSION).map_err(text)?;
-    {
-        let mut a = state.get();
-        if let Ok(s) = a.store() {
-            let _ = s.timer_heartbeat(now());
-        }
-        a.backup("before-update")?;
-    }
+    backup_for_update(&state)?;
     // Run a copy on this PC, so a synced folder cannot change or lock it midway.
-    let copy = std::env::temp_dir().join(format!("BillableFlow-Setup-{}.exe", u.version));
+    let copy = setup_file(&u.version);
     if copy != path {
         std::fs::copy(&path, &copy).map_err(text)?;
     }
-    update::check(&copy, VERSION).map_err(text)?;
-    std::process::Command::new(&copy).arg("/UPDATE").spawn().map_err(|e| format!("Windows would not start the update. ({e})"))?;
+    run_setup(&app, &copy)
+}
+fn setup_file(version: &str) -> PathBuf {
+    std::env::temp_dir().join(format!("BillableFlow-Setup-{version}.exe"))
+}
+fn backup_for_update(state: &State<App>) -> Res<()> {
+    let mut a = state.get();
+    if let Ok(s) = a.store() {
+        let _ = s.timer_heartbeat(now());
+    }
+    a.backup("before-update").map(|_| ())
+}
+fn run_setup(app: &AppHandle, copy: &Path) -> Res<()> {
+    update::check(copy, VERSION).map_err(text)?;
+    std::process::Command::new(copy).arg("/UPDATE").spawn().map_err(|e| format!("Windows would not start the update. ({e})"))?;
     app.exit(0);
     Ok(())
+}
+/// Asks the public update page whether there is a newer version. Sends nothing about her or her records.
+#[tauri::command(async)]
+fn check_online() -> Res<Option<Offer>> {
+    let page = download::get(&download::page(), 64 * 1024)?;
+    Offer::read(&page, &download::key(), VERSION).map_err(text)
+}
+/// Downloads the new version, proves it is genuine, backs up, then runs it.
+#[tauri::command(async)]
+fn install_online(app: AppHandle, state: State<App>) -> Res<()> {
+    let Some(offer) = check_online()? else { return Err("This is already the newest version.".into()) };
+    let file = download::get(&offer.url, offer.size)?;
+    offer.matches(&file).map_err(text)?;
+    backup_for_update(&state)?;
+    let copy = setup_file(&offer.version);
+    std::fs::write(&copy, &file).map_err(text)?;
+    run_setup(&app, &copy)
 }
 #[tauri::command(async)]
 fn import_html(app: State<App>, path: PathBuf, apply: bool) -> Res<Plan> {
@@ -553,7 +580,7 @@ fn main() {
             load, timer, timer_start, timer_edit, timer_action, save_project, save_work_types,
             open_programs, reminder, reminder_answer, reminder_status, reminder_wake, small_timer, small_timer_on_top, close_shown, close_answer, show_main, save_entry, delete_entry, undelete_entry,
             set_billed, history, report, save_csv, print, backup_state, backups, backup_now, preview, restore,
-            set_setting, find_update, check_update, install_update, import_html, pick
+            set_setting, find_update, check_update, install_update, check_online, install_online, import_html, pick
         ])
         .setup(|app| {
             let inner = open(app.handle())?;

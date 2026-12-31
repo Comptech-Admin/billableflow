@@ -4,6 +4,7 @@
 pub mod backup;
 pub mod cad;
 pub mod import;
+pub mod online;
 pub mod report;
 pub mod store;
 pub mod timer;

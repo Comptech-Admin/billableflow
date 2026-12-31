@@ -246,17 +246,29 @@ async function importFile(path) {
   });
 }
 /* Settings and help */
-let update = null;
-async function lookForUpdate() {
-  update = await invoke('find_update');
+let update = null, online = null, onlineSays = '';
+const newer = (a, b) => a.split('.').reduce((r, n, i) => r || n - b.split('.')[i], 0) > 0;
+// Looks in the update folder, and online too when it is time or she asks.
+async function lookForUpdate(ask) {
+  if (ask) {
+    try {
+      online = await invoke('check_online');
+      onlineSays = `Last checked ${whenIn(Date.now())}.`;
+    } catch (e) { onlineSays = String(e); } // keep quiet elsewhere: she may just be offline
+  }
+  const inFolder = await invoke('find_update');
+  update = online && !(inFolder && newer(inFolder.version, online.version)) ? { ...online, online: true } : inFolder;
   $('dot').hidden = !update;
+  $('t-update').hidden = !update;
+  if (update) $('t-update').innerHTML = `<label>Update</label><b>Version ${esc(update.version)} is ready</b><button type="button" class="btn" data-do="update-found">Install the update</button>`;
 }
 function drawSettings() {
   const s = B.settings, second = s.last_backup?.second_error;
   $('page').innerHTML = `
-    <div class="block"><h2>Updates</h2><p>You have BillableFlow ${esc(B.version)}, time tracking for drafters. ${update ? `<strong>Version ${esc(update.version)} is ready to install.</strong>` : 'When you are sent a new version, install it here. Your records stay in place and are backed up first.'}</p>
-      ${update ? '<button class="btn go" data-do="update-found">Install the update</button>' : ''}<button class="btn ${update ? '' : 'go'}" data-do="update-file">Install an update file</button></div>
-    <div class="block"><h2>Update folder</h2><p>Save new versions in this folder and BillableFlow will tell you when one is there.</p><p class="path">${esc(s.update_dir || 'No folder chosen.')}</p>
+    <div class="block"><h2>Updates</h2><p>You have BillableFlow ${esc(B.version)}, time tracking for drafters. ${update ? `<strong>Version ${esc(update.version)} is ready to install.</strong>` : 'Your records stay in place and are backed up before every update.'}</p>
+      <label class="check"><input type="checkbox" id="s-online" ${s.online_off ? '' : 'checked'}> Look for new versions online every day</label><p class="sub" id="online-says">${esc(onlineSays)}</p>
+      ${update ? '<button class="btn go" data-do="update-found">Install the update</button>' : ''}<button class="btn ${update ? '' : 'go'}" data-do="check-online">Check now</button><button class="btn" data-do="update-file">Install an update file</button></div>
+    <div class="block"><h2>Update folder</h2><p>If this PC is not online, save new versions in this folder and BillableFlow will tell you when one is there.</p><p class="path">${esc(s.update_dir || 'No folder chosen.')}</p>
       <button class="btn" data-do="updates-folder">Choose a folder</button>${s.update_dir ? '<button class="btn" data-do="check-updates">Check now</button>' : ''}</div>
     <div class="block"><h2>Work types</h2><p>Give a type its own rate and it fills in whenever you pick that type. Leave the rate empty to use the project's rate. Past entries do not change.</p>
       <div id="types"></div><button class="btn" data-do="add-type">Add a type</button><button class="btn go" data-do="save-types">Save work types</button></div>
@@ -272,6 +284,7 @@ function drawSettings() {
     <div class="block"><h2>Reports</h2><div class="field"><label for="s-name">Your name or business name, printed at the top</label><input id="s-name" value="${esc(s.report_name)}"></div></div>`;
   drawTypes(S.work_types);
   const flip = (id, key) => { $(id).onchange = () => attempt(async () => { await invoke('set_setting', { key, value: $(id).checked ? 'on' : 'off' }); B = await invoke('backup_state'); toast('Saved.'); }); };
+  flip('s-online', 'online');
   flip('s-remind', 'reminder');
   drawReminderStatus();
   flip('s-startup', 'startup');
@@ -298,7 +311,14 @@ async function addCad() {
     [{ text: 'Cancel' }, { text: 'Add', go: true, run: async () => { await invoke('set_setting', { key: 'add-cad', value: $('c-exe').value }); await refresh(); } }]);
 }
 function drawHelp() { $('page').innerHTML = '<iframe src="help/help.html" title="Help"></iframe>'; }
-const installBox = u => confirmBox('Install the update?', `Version ${u.version} will replace version ${B.version}. BillableFlow backs up your records and closes, then the setup window opens.${S.timer?.running ? ' The timer keeps its time.' : ''}`, 'Install', () => invoke('install_update', { path: u.path }));
+const installBox = u => dialog('Install the update?', `${u.notes ? `<p class="w"><b>New in ${esc(u.version)}:</b> ${esc(u.notes)}</p>` : ''}<p class="w">Version ${esc(u.version)} will replace version ${esc(B.version)}. BillableFlow backs up your records and closes, then the setup window opens.${S.timer?.running ? ' The timer keeps its time.' : ''}</p>`,
+  [{ text: 'Not now' }, { text: 'Install', go: true, run: async () => {
+    if (!u.online) return invoke('install_update', { path: u.path });
+    const b = $('dialog').querySelector('.go');
+    b.textContent = 'Downloading';
+    b.disabled = true;
+    try { await invoke('install_online'); } finally { b.textContent = 'Install'; b.disabled = false; }
+  } }]);
 const setFolder = async key => { const value = await invoke('pick', { kind: 'folder' }); if (value) await invoke('set_setting', { key, value }); return value; };
 
 async function showRecovery(error) {
@@ -454,6 +474,7 @@ const actions = {
   local: async () => { if (await setFolder('local')) await actions.backup(); },
   'updates-folder': async () => { if (await setFolder('updates')) { await lookForUpdate(); await refresh(); } },
   'check-updates': async () => { await lookForUpdate(); render(); toast(update ? `Version ${update.version} is ready.` : 'No newer version in that folder.'); },
+  'check-online': async () => { await lookForUpdate(true); render(); toast(update ? `Version ${update.version} is ready.` : /^Last/.test(onlineSays) ? 'You have the newest version.' : onlineSays); },
   'update-found': () => installBox(update),
   'update-file': async () => { const path = await invoke('pick', { kind: 'update' }); if (path) installBox(await invoke('check_update', { path })); },
   'use-drive': async () => { await invoke('set_setting', { key: 'second', value: B.google_drive }); await actions.backup(); },
@@ -490,7 +511,7 @@ setInterval(async () => {
   if ($('app').hidden) return;
   try {
     if (S.timer) { S.timer = await invoke('timer'); drawClock(); }
-    if (ticks % 1800 === 0) { await lookForUpdate(); if (update && tab === 'settings' && !$('dialog').open) render(); }
+    if (ticks % 1800 === 0) { await lookForUpdate(ticks % 21600 === 0 && !B.settings.online_off); if (update && tab === 'settings' && !$('dialog').open) render(); }
     if (++ticks % 20 === 0) {
       B = await invoke('backup_state');
       if (iso(new Date()) !== S.today && !$('dialog').open) await refresh(); else { drawBackupStatus(); if (tab === 'settings') await drawReminderStatus(); }

@@ -1,0 +1,8 @@
+{
+ "version": "9.0.0",
+ "url": "https://example.com/BillableFlow-Setup.exe",
+ "size": 12,
+ "sha256": "a8ddbb51442c5c33419b4759caeacd23d3e5062648e3aaa7f177adfbb350a46d",
+ "notes": "Better reports.",
+ "signature": "f7573f139014f7754c07c47c9b64c8e2283d229e2edda35148e83205f5449fc580509c35b54452cd9bde4e5e1300d16e6f342773bc20d711b9cfefea1f5fcc03"
+}

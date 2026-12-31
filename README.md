@@ -25,7 +25,7 @@ BillableFlow is a Windows 11 program that keeps track of your drawing time and w
 
 ## Install it
 
-You need a Windows 11 PC and the setup file, named like `BillableFlow-Setup-1.2.3.exe`. The setup file is not on this page. Ask the person who shared BillableFlow with you for the latest one.
+You need a Windows 11 PC and the setup file, named like `BillableFlow-Setup-1.3.0.exe`. The setup file is not on this page. Ask the person who shared BillableFlow with you for the latest one.
 
 1. If the file came as a .zip, right-click it and choose **Extract All**.
 2. Double-click the setup file.
@@ -42,8 +42,9 @@ The **Help** tab in the program explains everything else, step by step.
 
 ## Update it
 
-1. In BillableFlow, open **Settings**.
-2. Choose **Install an update file** and pick the new setup file.
+BillableFlow looks for new versions by itself. *(New in 1.3)* When there is one, choose **Install the update** on the right side of the window.
+
+If the PC is not online, open **Settings**, choose **Install an update file** and pick the new setup file.
 
 Your records stay in place and are backed up first.
 

@@ -20,6 +20,9 @@ pub struct Settings {
     /// Where to look for new versions.
     #[serde(default)]
     pub update_dir: Option<PathBuf>,
+    /// The daily look for a new version online is on unless this is set.
+    #[serde(default)]
+    pub online_off: bool,
     /// Printed at the top of reports.
     #[serde(default)]
     pub report_name: String,

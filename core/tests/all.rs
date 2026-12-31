@@ -278,6 +278,29 @@ fn updates_are_found_and_checked() {
     assert!(check(&d.path().join("BillableFlow-Setup-1.2.0.exe"), "1.0.0").is_err());
 }
 
+/// tests/offer.json was made by sign-update.sh from a test key and the 12 bytes "MZ test file".
+#[test]
+fn online_updates_must_be_genuine() {
+    use billableflow_core::online::{Offer, KEY};
+    let json = include_str!("offer.json");
+    let key = include_str!("offer.key").trim();
+    let o = Offer::read(json.as_bytes(), key, "1.2.3").unwrap().unwrap();
+    assert_eq!((o.version.as_str(), o.size), ("9.0.0", 12));
+    o.matches(b"MZ test file").unwrap();
+    assert!(o.matches(b"MZ test filE").is_err());
+    assert!(o.matches(b"MZ test fil").is_err());
+    // not newer
+    assert!(Offer::read(json.as_bytes(), key, "9.0.0").unwrap().is_none());
+    assert!(Offer::read(json.as_bytes(), key, "10.0.0").unwrap().is_none());
+    // signed by someone else, changed after signing, or not an offer at all
+    assert!(Offer::read(json.as_bytes(), KEY, "1.2.3").is_err());
+    for (a, b) in [("9.0.0", "9.0.1"), ("example.com", "example.org"), (": 12", ": 13"), (&o.sha256[..8], "00000000"), ("Better", "Worse"), (&o.signature[..4], "zz\u{e9}")] {
+        assert!(json.contains(a));
+        assert!(Offer::read(json.replacen(a, b, 1).as_bytes(), key, "1.2.3").is_err(), "{a}");
+    }
+    assert!(Offer::read(b"<html>404</html>", key, "1.2.3").is_err());
+}
+
 const HEAD: &str = "Date,Project,Client,Task Description,Hours,Status,Hourly Rate ($),Billable Amount ($)\n";
 
 /// tests/original-export.csv and .json hold the same records: the CSV was made by
