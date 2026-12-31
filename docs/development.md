@@ -10,11 +10,11 @@ For a new version, change the version in `app/Cargo.toml`, `core/Cargo.toml` and
 
 ## Publishing an update
 
-The program reads `latest.json` from the public `billableflow-download` repository, which holds installers only. Each `latest.json` is signed, and the program ignores one that does not match the key in `core/src/online.rs`.
+The program reads `latest.json` from the newest release on GitHub. Each `latest.json` is signed, and the program ignores one that does not match the key in `core/src/online.rs`.
 
-1. Build the installer and publish it in `billableflow-download`.
-2. Run `./sign-update.sh KEY.pem dist/BillableFlow-Setup-X.Y.Z.exe DOWNLOAD-URL "What is new" > latest.json`.
-3. Publish `latest.json` last, so nobody is offered a file that is not there yet.
+1. Build the installer, `dist/BillableFlow-Setup-X.Y.Z.exe`.
+2. Run `./sign-update.sh KEY.pem dist/BillableFlow-Setup-X.Y.Z.exe https://github.com/Comptech-Admin/billableflow/releases/download/vX.Y.Z/BillableFlow-Setup-X.Y.Z.exe "What is new" > latest.json`.
+3. Draft a release with the tag `vX.Y.Z` and attach both files. Publish it only when both are there, because the newest release is what the program reads.
 
 Keep the private key out of every repository. Without it, copies already installed cannot be offered updates online.
 

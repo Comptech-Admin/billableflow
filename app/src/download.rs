@@ -1,8 +1,8 @@
-//! Reads the public update page.
+//! Reads the newest release on GitHub.
 use std::time::Duration;
 use ureq::tls::{RootCerts, TlsConfig};
 
-const PAGE: &str = "https://raw.githubusercontent.com/Comptech-Admin/billableflow-download/main/latest.json";
+const PAGE: &str = "https://github.com/Comptech-Admin/billableflow/releases/latest/download/latest.json";
 
 /// The tests, which run on Linux, use a page and key of their own.
 fn or_test(name: &str, real: &str) -> String {
