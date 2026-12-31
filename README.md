@@ -1,6 +1,6 @@
 # BillableFlow
 
-**Time tracking for drafters.**
+**Time tracking for drafters.** [Visit the website](https://comptech-admin.github.io/billableflow/)
 
 BillableFlow is a Windows 11 program that keeps track of your drawing time and what it is worth. Start the timer, draw, and stop it. At the end of the month, you have a clear record of what to bill each client.
 

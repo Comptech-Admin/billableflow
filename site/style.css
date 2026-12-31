@@ -1,0 +1,77 @@
+/* Colors, lines and type follow the program: ui/style.css. */
+@font-face { font-family: Plex; font-weight: 400; font-display: swap; src: url(fonts/ibm-plex-sans-latin-400-normal.woff2); }
+@font-face { font-family: Plex; font-weight: 600; font-display: swap; src: url(fonts/ibm-plex-sans-latin-600-normal.woff2); }
+@font-face { font-family: PlexC; font-weight: 500; font-display: swap; src: url(fonts/ibm-plex-sans-condensed-latin-500-normal.woff2); }
+@font-face { font-family: PlexC; font-weight: 600; font-display: swap; src: url(fonts/ibm-plex-sans-condensed-latin-600-normal.woff2); }
+:root { --ink: #16243a; --soft: #52617a; --line: #d5dbe4; --tint: #f1f4f8; --pad: clamp(18px, 4vw, 44px); color-scheme: light; }
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; padding: clamp(8px, 1.6vw, 22px); background: #fff; color: var(--ink); font: 17px/1.6 Plex, "Segoe UI", sans-serif; }
+.sheet { max-width: 1240px; margin: auto; border: 2px solid var(--ink); }
+a { color: inherit; text-underline-offset: 3px; }
+:focus-visible { outline: 2px solid #2f6fb5; outline-offset: 2px; }
+img { display: block; max-width: 100%; height: auto; }
+h1, h2, p, dl, dd, ol, figure { margin: 0; }
+h1, h2 { font-family: PlexC, sans-serif; font-weight: 600; text-wrap: balance; }
+h1 { font-size: clamp(2.5rem, 6.4vw, 4.6rem); line-height: 1.02; letter-spacing: -.015em; }
+h2 { font-size: clamp(1.5rem, 2.8vw, 2rem); line-height: 1.18; margin-bottom: 12px; }
+p { max-width: 64ch; }
+
+header { display: flex; align-items: stretch; border-bottom: 1px solid var(--ink); font: 500 17px/24px PlexC, sans-serif; }
+.name { display: flex; align-items: center; gap: 10px; padding: 12px 20px; margin-right: auto; font-weight: 600; font-size: 20px; }
+nav { display: flex; }
+nav a { display: flex; align-items: center; padding: 12px 18px; border-left: 1px solid #b9c2cf; text-decoration: none; }
+nav a:hover { background: var(--tint); }
+
+.intro { display: grid; grid-template-columns: minmax(0, 1fr) 330px; }
+.say { padding: clamp(32px, 6vw, 72px) var(--pad); }
+.lead { margin-top: 22px; font-size: 1.16em; max-width: 54ch; }
+.block { border-left: 2px solid var(--ink); display: flex; flex-direction: column; }
+.cell { padding: 16px 20px; border-bottom: 1px solid var(--ink); }
+.cell span { display: block; font: 500 15px/20px PlexC, sans-serif; color: var(--soft); }
+.cell b { display: block; font-weight: 600; line-height: 1.4; margin-top: 2px; }
+.get { border: 0; margin-top: auto; padding: 20px; }
+.get span { margin-top: 10px; }
+.button { display: block; padding: 14px 18px; background: var(--ink); color: #fff; font: 600 19px/26px PlexC, sans-serif; text-align: center; text-decoration: none; }
+.button:hover { background: #263a5a; }
+
+.window { border-top: 2px solid var(--ink); background: var(--tint); padding: var(--pad); }
+.window img, .show img { width: 100%; }
+figcaption { margin-top: 12px; font-size: .9em; color: var(--soft); }
+main > section:not(.intro) { border-top: 1px solid var(--ink); padding: clamp(32px, 5vw, 56px) var(--pad); }
+.window + section { border-top-width: 2px !important; }
+main > .pair { display: grid; grid-template-columns: 1fr 1fr; padding: 0 !important; }
+.pair > div { padding: clamp(32px, 5vw, 56px) var(--pad); }
+.pair > div + div { border-left: 1px solid var(--ink); }
+.pair img, .show img { margin-top: 26px; }
+.show img, .edge { border: 1px solid var(--ink); }
+
+dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 0 36px; margin-top: 22px; }
+dl div { border-top: 1px solid var(--line); padding: 16px 0 20px; }
+dt { font-weight: 600; }
+dd { color: var(--soft); }
+ol { padding-left: 1.3em; margin: 16px 0 24px; }
+li { padding: 4px 0 4px 6px; }
+.note { background: #fff6e5; border: 1px solid #8a4b00; padding: 12px 18px; }
+details { border-top: 1px solid var(--line); max-width: 820px; }
+summary { padding: 13px 0; font-weight: 600; cursor: pointer; }
+details p { padding: 0 0 16px; }
+.more { border-top: 1px solid var(--line); padding-top: 18px; max-width: 820px; }
+footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 24px; padding: 14px 20px; border-top: 2px solid var(--ink); font-size: .9em; color: var(--soft); }
+
+@media (max-width: 820px) {
+  header { flex-wrap: wrap; }
+  .name { width: 100%; border-bottom: 1px solid #b9c2cf; }
+  nav { width: 100%; }
+  nav a { flex: 1 1 auto; justify-content: center; padding: 11px 6px; font-size: 16px; line-height: 22px; white-space: nowrap; }
+  nav a:first-child { border-left: 0; }
+  .intro, main > .pair { grid-template-columns: minmax(0, 1fr); }
+  .block { border-left: 0; border-top: 1px solid var(--ink); }
+  .pair > div + div { border-left: 0; border-top: 1px solid var(--ink); }
+  .window { padding: 14px; }
+}
+@media (max-width: 600px) {
+  /* A whole window is too small to read here, so show its right side: the timer and the amounts. */
+  .window img { height: 430px; object-fit: cover; object-position: right; }
+  .show img { height: 190px; object-fit: cover; object-position: right; }
+}

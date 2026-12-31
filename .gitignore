@@ -1,5 +1,6 @@
 target/
 dist/
+build/
 node_modules/
 app/gen/schemas/linux-schema.json
 app/gen/schemas/windows-schema.json

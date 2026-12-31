@@ -18,6 +18,12 @@ The program reads `latest.json` from the newest release on GitHub. Each `latest.
 
 Keep the private key out of every repository. Without it, copies already installed cannot be offered updates online.
 
+## Website
+
+The [website](https://comptech-admin.github.io/billableflow/) is made from `site`, plus the fonts and help guide in `ui`. `python3 site/build.py` builds it into `build/site`. The Website workflow publishes it when `site` changes on `main` or a release is published. The version and download link come from the latest release, which must hold exactly one `BillableFlow-Setup-X.Y.Z.exe`.
+
+In the repository settings, **Pages > Source** must be **GitHub Actions**. Pictures must show made-up names and amounts only.
+
 ## Rules
 
 A new version is tried on a real PC before its branch is merged into `main`.
